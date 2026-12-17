@@ -6,7 +6,8 @@ Accounts are stored securely in [Supabase](https://supabase.com) (free plan is e
 
 - Passwords are hashed and stored by Supabase, never in the page.
 - The `@mailbox366.com` rule is enforced **inside the database** (`supabase/setup.sql`), so it can't be bypassed by editing the web page.
-- New accounts must click a confirmation link sent to their email, which proves they own that `@mailbox366.com` mailbox.
+- New accounts get a **6-digit confirmation code** in their `@mailbox366.com` inbox and type it on the page. That proves they own the mailbox.
+- Forgot password works the same way: a code is emailed, then they choose a new password.
 - Each employee can only see and edit their own profile.
 
 ## Files
@@ -16,6 +17,7 @@ Accounts are stored securely in [Supabase](https://supabase.com) (free plan is e
 | `index.html` | The page: create account, sign in, forgot password, edit name, sign out |
 | `config.js` | Where you paste your Supabase project URL and public key |
 | `supabase/setup.sql` | Database rules: email-domain lock, profiles table, security |
+| `supabase/email-templates/` | Bee-themed emails that contain the confirmation code |
 
 ## Setup (about 10 minutes)
 
@@ -30,28 +32,38 @@ Accounts are stored securely in [Supabase](https://supabase.com) (free plan is e
 ### 3. Check the sign-in settings
 In **Authentication → Sign In / Providers → Email**:
 - **Enable email provider:** on
-- **Confirm email:** on (keep this on, it's what proves people own their address)
+- **Confirm email:** on (keep this on: it's what sends the confirmation code)
 - **Minimum password length:** 8 or more
 
-### 4. Tell Supabase where your page lives
+### 4. Make the emails send a code (not a link)
+In **Authentication → Emails → Templates**:
+1. Open **Confirm signup**. Set the subject to `Your Hive confirmation code`, replace the body with the contents of `supabase/email-templates/confirm-signup.html`, and save.
+2. Open **Reset password**. Set the subject to `Your Hive password reset code`, replace the body with `supabase/email-templates/reset-password.html`, and save.
+
+The `{{ .Token }}` in those templates is where Supabase puts the code. Code length and expiry are under **Authentication → Sign In / Providers → Email** (defaults: 6 digits, 1 hour).
+
+### 5. Tell Supabase where your page lives
 In **Authentication → URL Configuration**:
 - **Site URL:** the address of your page, e.g. `https://khusseynab-dev.github.io/bonus/`
 - **Redirect URLs:** add the same address. While testing on your computer, also add e.g. `http://localhost:8000/**`
 
-The confirmation and password-reset emails link back to this address.
-
-### 5. Connect the page
+### 6. Connect the page
 1. In Supabase open **Project Settings → API** (may be called **Data API** / **API Keys**).
 2. Copy the **Project URL** and the **anon / public** key.
 3. Paste them into `config.js` and commit.
 
 > ⚠️ Only the **anon / public** key goes in `config.js`. Never put the **service_role** / secret key in this repo.
 
-### 6. Put the page online
+### 7. Put the page online
 Any static host works: GitHub Pages (repo **Settings → Pages**, needs a public repo or a paid plan), Netlify, Vercel, or Cloudflare Pages.
 
-### Optional: better emails
-Supabase's built-in email sender is limited to a few emails per hour, which is fine for testing. For real use, connect your own email provider under **Authentication → Emails → SMTP Settings**.
+### 8. Send the codes from an @mailbox366.com address (recommended)
+Supabase's built-in email sender only allows a few emails per hour and sends from a Supabase address, so codes may land in spam. For real use, send them from your own mail server:
+
+1. Get the **SMTP settings** for mailbox366.com from whoever runs your email (host, port, username, password). Ask them to create a sender such as `no-reply@mailbox366.com`.
+2. In Supabase open **Authentication → Emails → SMTP Settings**, turn on **Custom SMTP**, and enter those details. Set **Sender email** to `no-reply@mailbox366.com` and **Sender name** to `The Hive`.
+
+Emails from your own domain are far less likely to be marked as spam by the mailbox366.com inbox.
 
 ## Test it locally
 

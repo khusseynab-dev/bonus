@@ -82,6 +82,7 @@
     display: block; margin: 14px auto 0; background: none; border: 0; padding: 0;
     color: var(--brown); font-size: 13px; text-decoration: underline; cursor: pointer;
   }
+  input.code { font-size: 24px; letter-spacing: 8px; text-align: center; font-variant-numeric: tabular-nums; }
   .msg { margin-top: 14px; font-size: 14px; min-height: 20px; }
   .msg.error { color: var(--error); }
   .msg.ok { color: var(--ok); }
@@ -149,15 +150,15 @@
     <!-- Forgot password -->
     <form id="forgot" class="view" novalidate>
       <h2>Reset your password</h2>
-      <p class="muted">We'll email you a link to choose a new password.</p>
+      <p class="muted">We'll email a code to your @mailbox366.com inbox.</p>
       <label for="fp-email">Work email</label>
       <input id="fp-email" type="email" autocomplete="email" placeholder="you@mailbox366.com" required>
-      <button class="submit" type="submit">Send reset link</button>
+      <button class="submit" type="submit">Send code</button>
       <button class="link" type="button" data-goto="signin">Back to sign in</button>
       <div class="msg" role="alert"></div>
     </form>
 
-    <!-- Choose a new password (opened from the reset email) -->
+    <!-- Choose a new password (after entering the reset code) -->
     <form id="newpass" class="view" novalidate>
       <h2>Choose a new password</h2>
       <label for="np-pass">New password</label>
@@ -168,13 +169,22 @@
       <div class="msg" role="alert"></div>
     </form>
 
-    <!-- Check your email -->
-    <section id="checkmail" class="view center">
-      <h2>Check your inbox 📬</h2>
-      <p class="muted">If <strong id="cm-email"></strong> can join the hive, we've sent a
-        confirmation link there. Click it to activate your account, then sign in.</p>
-      <button class="link" type="button" data-goto="signin">Go to sign in</button>
-    </section>
+    <!-- Enter the code from the email -->
+    <form id="verify" class="view" novalidate>
+      <div class="center">
+        <h2>Check your inbox 📬</h2>
+        <p class="muted">We sent a code to <strong id="vf-email"></strong>.<br>
+          Enter it below <span id="vf-purpose">to activate your account</span>.</p>
+      </div>
+      <label for="vf-code">Confirmation code</label>
+      <input id="vf-code" class="code" inputmode="numeric" autocomplete="one-time-code"
+             maxlength="10" placeholder="123456" required>
+      <div class="hint">Can't find it? Check your spam folder. The code expires after a while.</div>
+      <button class="submit" type="submit">Confirm</button>
+      <button class="link" type="button" id="vf-resend">Send a new code</button>
+      <button class="link" type="button" data-goto="signin">Back to sign in</button>
+      <div class="msg" role="alert"></div>
+    </form>
 
     <!-- Signed in -->
     <section id="welcome" class="view">
@@ -292,8 +302,7 @@
       if (error) return show(form, friendlyAuthError(error), "error");
       form.reset();
       if (data.session) return; // email confirmation is off: already signed in
-      $("cm-email").textContent = email;
-      showView("checkmail");
+      openVerify(email, "signup");
     });
   });
 
@@ -309,6 +318,10 @@
 
     busy(form, async () => {
       const { error } = await db.auth.signInWithPassword({ email, password: pass });
+      if (error && /email not confirmed/i.test(error.message)) {
+        openVerify(email, "signup");
+        return show($("verify"), "Your email isn't confirmed yet. Enter the code we emailed you, or send a new one.", "error");
+      }
       if (error) return show(form, friendlyAuthError(error), "error");
       form.reset();
     });
@@ -325,7 +338,8 @@
     busy(form, async () => {
       const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: pageUrl });
       if (error) return show(form, friendlyAuthError(error), "error");
-      show(form, "If that account exists, a reset link is on its way. 🐝", "ok");
+      form.reset();
+      openVerify(email, "recovery");
     });
   });
 
@@ -340,10 +354,56 @@
     busy(form, async () => {
       const { error } = await db.auth.updateUser({ password: pass });
       if (error) return show(form, friendlyAuthError(error), "error");
+      recovering = false;
       form.reset();
       await renderSignedIn();
       show($("profile"), "Password changed. You're signed in.", "ok");
     });
+  });
+
+  // Confirmation codes
+  let pending = { email: "", type: "signup" }; // type: "signup" or "recovery"
+  let recovering = false;
+
+  function openVerify(email, type) {
+    pending = { email, type };
+    $("vf-email").textContent = email;
+    $("vf-purpose").textContent = type === "recovery" ? "to reset your password" : "to activate your account";
+    $("vf-code").value = "";
+    showView("verify");
+    $("vf-code").focus();
+  }
+
+  $("vf-code").addEventListener("input", e => { e.target.value = e.target.value.replace(/\D/g, ""); });
+
+  $("verify").addEventListener("submit", e => {
+    e.preventDefault();
+    const form = e.target;
+    const token = $("vf-code").value.trim();
+    if (!/^\d{6,10}$/.test(token)) return show(form, "Enter the code from the email (digits only).", "error");
+
+    busy(form, async () => {
+      if (pending.type === "recovery") recovering = true;
+      const { error } = await db.auth.verifyOtp({ email: pending.email, token, type: pending.type });
+      if (error) {
+        recovering = false;
+        const expired = /expired|invalid/i.test(error.message);
+        return show(form, expired ? "That code is wrong or has expired. Check it, or send a new one."
+                                  : friendlyAuthError(error), "error");
+      }
+      // Signed in now. A sign-up goes to the welcome screen (via onAuthStateChange);
+      // a password reset asks for the new password first.
+      if (pending.type === "recovery") showView("newpass");
+    });
+  });
+
+  $("vf-resend").addEventListener("click", async () => {
+    const form = $("verify");
+    const { error } = pending.type === "recovery"
+      ? await db.auth.resetPasswordForEmail(pending.email, { redirectTo: pageUrl })
+      : await db.auth.resend({ type: "signup", email: pending.email, options: { emailRedirectTo: pageUrl } });
+    if (error) return show(form, friendlyAuthError(error), "error");
+    show(form, "A new code is on its way. 🐝", "ok");
   });
 
   // Edit name
@@ -380,7 +440,6 @@
   }
 
   if (db) {
-    let recovering = false;
     db.auth.onAuthStateChange((event, session) => {
       // Run outside the callback so Supabase calls inside don't deadlock.
       setTimeout(() => {
