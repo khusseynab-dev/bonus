@@ -21,7 +21,6 @@
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     color: var(--black);
     background-color: var(--honey-pale);
-    /* honeycomb pattern */
     background-image:
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='98' viewBox='0 0 56 98'%3E%3Cpath d='M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 98M28 0L28 -32' fill='none' stroke='%23f5b301' stroke-opacity='0.25' stroke-width='2'/%3E%3C/svg%3E");
     display: flex;
@@ -48,7 +47,9 @@
     25% { transform: translate(3px, -4px) rotate(4deg); }
     75% { transform: translate(-3px, -2px) rotate(-4deg); }
   }
+  @media (prefers-reduced-motion: reduce) { .bee { animation: none; } }
   h1 { margin: 10px 0 4px; font-size: 26px; }
+  h2 { margin: 0 0 8px; font-size: 20px; }
   .sub { margin: 0; color: var(--brown); font-size: 14px; }
 
   .tabs { display: flex; margin: 20px 28px 0; background: var(--honey-pale); border-radius: 10px; padding: 4px; }
@@ -58,8 +59,8 @@
   }
   .tabs button.active { background: var(--honey); color: var(--black); }
 
-  form { padding: 20px 28px 28px; display: none; }
-  form.active { display: block; }
+  .view { padding: 20px 28px 28px; display: none; }
+  .view.active { display: block; }
   label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 6px; }
   input {
     width: 100%; padding: 11px 12px; font-size: 15px; border: 2px solid #e8dcb5;
@@ -75,13 +76,21 @@
   }
   .submit:hover { background: var(--honey-light); }
   .submit:active { transform: translateY(1px); }
+  .submit:disabled { opacity: .6; cursor: wait; }
+  .submit.secondary { background: #fff; }
+  .link {
+    display: block; margin: 14px auto 0; background: none; border: 0; padding: 0;
+    color: var(--brown); font-size: 13px; text-decoration: underline; cursor: pointer;
+  }
   .msg { margin-top: 14px; font-size: 14px; min-height: 20px; }
   .msg.error { color: var(--error); }
   .msg.ok { color: var(--ok); }
-
-  #welcome { display: none; padding: 28px; text-align: center; }
-  #welcome h2 { margin: 0 0 8px; }
-  #welcome p { color: var(--brown); }
+  .banner {
+    margin: 16px 28px 0; padding: 12px 14px; border-radius: 10px; font-size: 13px;
+    background: #fdecea; color: var(--error); border: 1px solid #f5c2bd; display: none;
+  }
+  .center { text-align: center; }
+  .muted { color: var(--brown); }
   footer { text-align: center; font-size: 12px; color: var(--brown); padding: 0 20px 18px; }
 </style>
 </head>
@@ -94,14 +103,20 @@
       <p class="sub">Employee accounts, for <strong>@mailbox366.com</strong> only</p>
     </header>
 
-    <div class="tabs" role="tablist" id="tabs">
-      <button type="button" class="active" data-tab="signup">Create account</button>
-      <button type="button" data-tab="signin">Sign in</button>
+    <div class="banner" id="config-banner" role="alert">
+      Setup needed: add your Supabase URL and anon key to <code>config.js</code>.
+      See the README for the steps.
     </div>
 
-    <form id="signup" class="active" novalidate>
+    <div class="tabs" role="tablist" id="tabs">
+      <button type="button" class="active" data-view="signup">Create account</button>
+      <button type="button" data-view="signin">Sign in</button>
+    </div>
+
+    <!-- Create account -->
+    <form id="signup" class="view active" novalidate>
       <label for="su-name">Full name</label>
-      <input id="su-name" autocomplete="name" required>
+      <input id="su-name" autocomplete="name" maxlength="100" required>
 
       <label for="su-email">Work email</label>
       <input id="su-email" type="email" autocomplete="email" placeholder="you@mailbox366.com" required>
@@ -115,10 +130,11 @@
       <input id="su-pass2" type="password" autocomplete="new-password" required>
 
       <button class="submit" type="submit">Join the hive</button>
-      <div class="msg" id="su-msg" role="alert"></div>
+      <div class="msg" role="alert"></div>
     </form>
 
-    <form id="signin" novalidate>
+    <!-- Sign in -->
+    <form id="signin" class="view" novalidate>
       <label for="si-email">Work email</label>
       <input id="si-email" type="email" autocomplete="email" placeholder="you@mailbox366.com" required>
 
@@ -126,12 +142,52 @@
       <input id="si-pass" type="password" autocomplete="current-password" required>
 
       <button class="submit" type="submit">Sign in</button>
-      <div class="msg" id="si-msg" role="alert"></div>
+      <button class="link" type="button" data-goto="forgot">Forgot your password?</button>
+      <div class="msg" role="alert"></div>
     </form>
 
-    <section id="welcome">
-      <h2>Welcome, <span id="w-name"></span> 🍯</h2>
-      <p id="w-email"></p>
+    <!-- Forgot password -->
+    <form id="forgot" class="view" novalidate>
+      <h2>Reset your password</h2>
+      <p class="muted">We'll email you a link to choose a new password.</p>
+      <label for="fp-email">Work email</label>
+      <input id="fp-email" type="email" autocomplete="email" placeholder="you@mailbox366.com" required>
+      <button class="submit" type="submit">Send reset link</button>
+      <button class="link" type="button" data-goto="signin">Back to sign in</button>
+      <div class="msg" role="alert"></div>
+    </form>
+
+    <!-- Choose a new password (opened from the reset email) -->
+    <form id="newpass" class="view" novalidate>
+      <h2>Choose a new password</h2>
+      <label for="np-pass">New password</label>
+      <input id="np-pass" type="password" autocomplete="new-password" minlength="8" required>
+      <label for="np-pass2">Confirm new password</label>
+      <input id="np-pass2" type="password" autocomplete="new-password" required>
+      <button class="submit" type="submit">Save new password</button>
+      <div class="msg" role="alert"></div>
+    </form>
+
+    <!-- Check your email -->
+    <section id="checkmail" class="view center">
+      <h2>Check your inbox 📬</h2>
+      <p class="muted">If <strong id="cm-email"></strong> can join the hive, we've sent a
+        confirmation link there. Click it to activate your account, then sign in.</p>
+      <button class="link" type="button" data-goto="signin">Go to sign in</button>
+    </section>
+
+    <!-- Signed in -->
+    <section id="welcome" class="view">
+      <div class="center">
+        <h2>Welcome, <span id="w-name"></span> 🍯</h2>
+        <p class="muted" id="w-email"></p>
+      </div>
+      <form id="profile" novalidate>
+        <label for="pr-name">Your name</label>
+        <input id="pr-name" maxlength="100" required>
+        <button class="submit secondary" type="submit">Save name</button>
+        <div class="msg" role="alert"></div>
+      </form>
       <button class="submit" id="signout" type="button">Sign out</button>
     </section>
 
@@ -139,107 +195,210 @@
     <div class="stripe"></div>
   </main>
 
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script>
   const ALLOWED_DOMAIN = "mailbox366.com";
-  const STORE_KEY = "hive_accounts";
-  const SESSION_KEY = "hive_session";
+  const cfg = window.HIVE_CONFIG || {};
+  const configured = cfg.SUPABASE_URL && !cfg.SUPABASE_URL.includes("YOUR-PROJECT")
+                  && cfg.SUPABASE_ANON_KEY && !cfg.SUPABASE_ANON_KEY.startsWith("YOUR-");
+  const db = configured && window.supabase
+    ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY)
+    : null;
+  if (!db) document.getElementById("config-banner").style.display = "block";
 
-  // Exactly one "@", a non-empty local part, and the domain must be exactly mailbox366.com
-  // (rejects things like a@mailbox366.com.evil.com or a@sub.mailbox366.com).
+  const $ = id => document.getElementById(id);
+  const pageUrl = window.location.origin + window.location.pathname;
+
+  // Friendly early check. The real rule is enforced by the database
+  // (supabase/setup.sql), so changing this code cannot get around it.
   function isAllowedEmail(email) {
-    const e = email.trim().toLowerCase();
-    const parts = e.split("@");
-    if (parts.length !== 2) return false;
-    const [local, domain] = parts;
-    return /^[a-z0-9._%+-]+$/.test(local) && domain === ALLOWED_DOMAIN;
+    return new RegExp("^[a-z0-9._%+-]+@" + ALLOWED_DOMAIN.replace(/\./g, "\\.") + "$")
+      .test(email.trim().toLowerCase());
   }
 
-  async function hash(text) {
-    const data = new TextEncoder().encode(text);
-    const buf = await crypto.subtle.digest("SHA-256", data);
-    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+  function msgOf(el) { return el.querySelector(".msg"); }
+  function show(el, text, type) { const m = msgOf(el); m.textContent = text; m.className = "msg " + type; }
+  function clearMsgs() { document.querySelectorAll(".msg").forEach(m => { m.textContent = ""; m.className = "msg"; }); }
+
+  function showView(name) {
+    clearMsgs();
+    document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === name));
+    const authTabs = name === "signup" || name === "signin";
+    $("tabs").style.display = authTabs ? "flex" : "none";
+    document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.view === name));
   }
 
-  const loadAccounts = () => JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
-  const saveAccounts = a => localStorage.setItem(STORE_KEY, JSON.stringify(a));
-
-  function show(msgEl, text, type) {
-    msgEl.textContent = text;
-    msgEl.className = "msg " + type;
+  async function busy(form, fn) {
+    const btn = form.querySelector(".submit");
+    btn.disabled = true;
+    try { await fn(); }
+    catch (err) { show(form, "Something went wrong. Please try again.", "error"); console.error(err); }
+    finally { btn.disabled = false; }
   }
 
-  // Tabs
-  document.getElementById("tabs").addEventListener("click", e => {
+  function needDb(form) {
+    if (db) return false;
+    show(form, "The page isn't connected to Supabase yet (see config.js).", "error");
+    return true;
+  }
+
+  function friendlyAuthError(error) {
+    const text = (error && error.message || "").toLowerCase();
+    if (text.includes("database error") || text.includes("mailbox366"))
+      return "Only @mailbox366.com email addresses can create an account.";
+    if (text.includes("invalid login")) return "Wrong email or password.";
+    if (text.includes("email not confirmed"))
+      return "Please confirm your email first. Check your inbox for the link.";
+    if (text.includes("rate limit") || text.includes("security purposes"))
+      return "Too many attempts. Please wait a minute and try again.";
+    if (text.includes("password")) return error.message;
+    return "Something went wrong: " + (error && error.message || "unknown error");
+  }
+
+  // Navigation
+  $("tabs").addEventListener("click", e => {
     const btn = e.target.closest("button");
-    if (!btn) return;
-    document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b === btn));
-    document.querySelectorAll("form").forEach(f => f.classList.toggle("active", f.id === btn.dataset.tab));
-    document.querySelectorAll(".msg").forEach(m => { m.textContent = ""; m.className = "msg"; });
+    if (btn) showView(btn.dataset.view);
   });
+  document.querySelectorAll("[data-goto]").forEach(b =>
+    b.addEventListener("click", () => showView(b.dataset.goto)));
 
   // Live check on the sign-up email
-  const suEmail = document.getElementById("su-email");
-  suEmail.addEventListener("input", () => {
-    suEmail.classList.toggle("invalid", suEmail.value.length > 0 && !isAllowedEmail(suEmail.value));
+  $("su-email").addEventListener("input", e => {
+    const v = e.target.value;
+    e.target.classList.toggle("invalid", v.length > 0 && !isAllowedEmail(v));
   });
 
-  // Sign up
-  document.getElementById("signup").addEventListener("submit", async e => {
+  // Create account
+  $("signup").addEventListener("submit", e => {
     e.preventDefault();
-    const msg = document.getElementById("su-msg");
-    const name = document.getElementById("su-name").value.trim();
-    const email = suEmail.value.trim().toLowerCase();
-    const pass = document.getElementById("su-pass").value;
-    const pass2 = document.getElementById("su-pass2").value;
+    const form = e.target;
+    const name = $("su-name").value.trim();
+    const email = $("su-email").value.trim().toLowerCase();
+    const pass = $("su-pass").value;
 
-    if (!name) return show(msg, "Please enter your name.", "error");
-    if (!isAllowedEmail(email)) return show(msg, "Only @mailbox366.com email addresses can create an account.", "error");
-    if (pass.length < 8) return show(msg, "Password must be at least 8 characters.", "error");
-    if (pass !== pass2) return show(msg, "Passwords don't match.", "error");
+    if (!name) return show(form, "Please enter your name.", "error");
+    if (!isAllowedEmail(email)) return show(form, "Only @mailbox366.com email addresses can create an account.", "error");
+    if (pass.length < 8) return show(form, "Password must be at least 8 characters.", "error");
+    if (pass !== $("su-pass2").value) return show(form, "Passwords don't match.", "error");
+    if (needDb(form)) return;
 
-    const accounts = loadAccounts();
-    if (accounts[email]) return show(msg, "An account with this email already exists. Try signing in.", "error");
-
-    accounts[email] = { name, passHash: await hash(email + ":" + pass), created: new Date().toISOString() };
-    saveAccounts(accounts);
-    e.target.reset();
-    show(msg, "Account created! 🐝 You can sign in now.", "ok");
+    busy(form, async () => {
+      const { data, error } = await db.auth.signUp({
+        email, password: pass,
+        options: { data: { full_name: name }, emailRedirectTo: pageUrl },
+      });
+      if (error) return show(form, friendlyAuthError(error), "error");
+      form.reset();
+      if (data.session) return; // email confirmation is off: already signed in
+      $("cm-email").textContent = email;
+      showView("checkmail");
+    });
   });
 
   // Sign in
-  document.getElementById("signin").addEventListener("submit", async e => {
+  $("signin").addEventListener("submit", e => {
     e.preventDefault();
-    const msg = document.getElementById("si-msg");
-    const email = document.getElementById("si-email").value.trim().toLowerCase();
-    const pass = document.getElementById("si-pass").value;
+    const form = e.target;
+    const email = $("si-email").value.trim().toLowerCase();
+    const pass = $("si-pass").value;
+    if (!isAllowedEmail(email)) return show(form, "Use your @mailbox366.com email address.", "error");
+    if (!pass) return show(form, "Please enter your password.", "error");
+    if (needDb(form)) return;
 
-    if (!isAllowedEmail(email)) return show(msg, "Use your @mailbox366.com email address.", "error");
-    const acc = loadAccounts()[email];
-    if (!acc || acc.passHash !== await hash(email + ":" + pass)) {
-      return show(msg, "Wrong email or password.", "error");
-    }
-    sessionStorage.setItem(SESSION_KEY, email);
-    renderSession();
+    busy(form, async () => {
+      const { error } = await db.auth.signInWithPassword({ email, password: pass });
+      if (error) return show(form, friendlyAuthError(error), "error");
+      form.reset();
+    });
   });
 
-  document.getElementById("signout").addEventListener("click", () => {
-    sessionStorage.removeItem(SESSION_KEY);
-    renderSession();
+  // Forgot password
+  $("forgot").addEventListener("submit", e => {
+    e.preventDefault();
+    const form = e.target;
+    const email = $("fp-email").value.trim().toLowerCase();
+    if (!isAllowedEmail(email)) return show(form, "Use your @mailbox366.com email address.", "error");
+    if (needDb(form)) return;
+
+    busy(form, async () => {
+      const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: pageUrl });
+      if (error) return show(form, friendlyAuthError(error), "error");
+      show(form, "If that account exists, a reset link is on its way. 🐝", "ok");
+    });
   });
 
-  function renderSession() {
-    const email = sessionStorage.getItem(SESSION_KEY);
-    const acc = email && loadAccounts()[email];
-    const loggedIn = Boolean(acc);
-    document.getElementById("tabs").style.display = loggedIn ? "none" : "flex";
-    document.querySelectorAll("form").forEach(f => f.style.display = loggedIn ? "none" : "");
-    document.getElementById("welcome").style.display = loggedIn ? "block" : "none";
-    if (loggedIn) {
-      document.getElementById("w-name").textContent = acc.name;
-      document.getElementById("w-email").textContent = email;
+  // New password (after clicking the reset link)
+  $("newpass").addEventListener("submit", e => {
+    e.preventDefault();
+    const form = e.target;
+    const pass = $("np-pass").value;
+    if (pass.length < 8) return show(form, "Password must be at least 8 characters.", "error");
+    if (pass !== $("np-pass2").value) return show(form, "Passwords don't match.", "error");
+
+    busy(form, async () => {
+      const { error } = await db.auth.updateUser({ password: pass });
+      if (error) return show(form, friendlyAuthError(error), "error");
+      form.reset();
+      await renderSignedIn();
+      show($("profile"), "Password changed. You're signed in.", "ok");
+    });
+  });
+
+  // Edit name
+  $("profile").addEventListener("submit", e => {
+    e.preventDefault();
+    const form = e.target;
+    const name = $("pr-name").value.trim();
+    if (!name) return show(form, "Please enter your name.", "error");
+
+    busy(form, async () => {
+      const { data: { user } } = await db.auth.getUser();
+      const { error } = await db.from("profiles").update({ full_name: name }).eq("id", user.id);
+      if (error) return show(form, "Couldn't save your name: " + error.message, "error");
+      $("w-name").textContent = name;
+      show(form, "Saved!", "ok");
+    });
+  });
+
+  $("signout").addEventListener("click", async () => {
+    await db.auth.signOut();
+    showView("signin");
+  });
+
+  async function renderSignedIn() {
+    const { data: { user } } = await db.auth.getUser();
+    if (!user) return showView("signin");
+    const { data: profile } = await db.from("profiles")
+      .select("full_name, email").eq("id", user.id).maybeSingle();
+    const name = (profile && profile.full_name) || (user.user_metadata && user.user_metadata.full_name) || "busy bee";
+    $("w-name").textContent = name;
+    $("w-email").textContent = user.email;
+    $("pr-name").value = name;
+    showView("welcome");
+  }
+
+  if (db) {
+    let recovering = false;
+    db.auth.onAuthStateChange((event, session) => {
+      // Run outside the callback so Supabase calls inside don't deadlock.
+      setTimeout(() => {
+        if (event === "PASSWORD_RECOVERY") { recovering = true; return showView("newpass"); }
+        if (event === "SIGNED_OUT") return showView("signin");
+        if (session && !recovering && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) renderSignedIn();
+        if (event === "USER_UPDATED") recovering = false;
+      }, 0);
+    });
+
+    // Show errors from expired/invalid email links
+    const hash = new URLSearchParams(window.location.hash.slice(1));
+    if (hash.get("error_description")) {
+      showView("signin");
+      show($("signin"), "That link didn't work (" + hash.get("error_description") + "). Please try again.", "error");
+      history.replaceState(null, "", pageUrl);
     }
   }
-  renderSession();
 </script>
 </body>
 </html>
