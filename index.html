@@ -6,101 +6,163 @@
 <title>The Hive · Employee Accounts</title>
 <style>
   :root {
-    --honey: #f5b301;
-    --honey-light: #ffd54a;
-    --honey-pale: #fff6d6;
-    --black: #1d1a14;
-    --brown: #5a4208;
-    --error: #b3261e;
-    --ok: #2e7d32;
+    --bg: #0f0f0f;
+    --panel: rgba(20, 20, 20, 0.86);
+    --line: #2a2a2a;
+    --text: #ececec;
+    --muted: #9b9b9b;
+    --gold: #f5b301;
+    --gold-hi: #ffd54a;
+    --gold-lo: #c88a00;
+    --error: #ff6b5e;
+    --ok: #7bd88f;
   }
   * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
   body {
-    margin: 0;
     min-height: 100vh;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    color: var(--black);
-    background-color: var(--honey-pale);
-    background-image:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='98' viewBox='0 0 56 98'%3E%3Cpath d='M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 98M28 0L28 -32' fill='none' stroke='%23f5b301' stroke-opacity='0.25' stroke-width='2'/%3E%3C/svg%3E");
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(1200px 600px at 80% -10%, #1b1b1b 0%, transparent 60%),
+      var(--bg);
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 24px;
+    padding: 32px 20px;
+    overflow-x: hidden;
   }
+  .deco { position: fixed; pointer-events: none; z-index: 0; }
+  .deco-grid { top: -40px; left: -40px; width: min(48vw, 520px); }
+  .deco-cluster { bottom: -60px; left: -60px; width: min(70vw, 760px); }
+  @media (max-width: 640px) {
+    .deco-grid { width: 80vw; opacity: .6; }
+    .deco-cluster { width: 120vw; opacity: .5; }
+  }
+
   .card {
+    position: relative;
+    z-index: 1;
     width: 100%;
-    max-width: 420px;
-    background: #fff;
+    max-width: 430px;
+    background: var(--panel);
+    border: 1px solid rgba(245, 179, 1, 0.22);
     border-radius: 18px;
-    box-shadow: 0 12px 40px rgba(90, 66, 8, 0.18);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     overflow: hidden;
   }
-  .stripe {
-    height: 14px;
-    background: repeating-linear-gradient(-45deg, var(--black) 0 14px, var(--honey) 14px 28px);
+  .card::before {
+    content: ""; position: absolute; inset: 0 0 auto 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
   }
-  header { text-align: center; padding: 28px 28px 8px; }
-  .bee { font-size: 46px; line-height: 1; display: inline-block; animation: buzz 3s ease-in-out infinite; }
-  @keyframes buzz {
-    0%, 100% { transform: translate(0, 0) rotate(0); }
-    25% { transform: translate(3px, -4px) rotate(4deg); }
-    75% { transform: translate(-3px, -2px) rotate(-4deg); }
-  }
-  @media (prefers-reduced-motion: reduce) { .bee { animation: none; } }
-  h1 { margin: 10px 0 4px; font-size: 26px; }
-  h2 { margin: 0 0 8px; font-size: 20px; }
-  .sub { margin: 0; color: var(--brown); font-size: 14px; }
+  header { text-align: center; padding: 36px 32px 6px; }
+  .logo { width: 56px; height: 56px; filter: drop-shadow(0 6px 18px rgba(245, 179, 1, 0.35)); }
+  h1 { margin: 14px 0 6px; font-size: 24px; font-weight: 700; letter-spacing: 0.5px; }
+  h1 span { color: var(--gold); }
+  h2 { margin: 0 0 8px; font-size: 19px; font-weight: 650; }
+  .sub { margin: 0; color: var(--muted); font-size: 13.5px; }
+  .sub strong { color: var(--gold-hi); font-weight: 600; }
 
-  .tabs { display: flex; margin: 20px 28px 0; background: var(--honey-pale); border-radius: 10px; padding: 4px; }
+  .tabs { display: flex; margin: 24px 32px 0; background: #0b0b0b; border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
   .tabs button {
-    flex: 1; border: 0; background: transparent; padding: 10px; font-size: 15px;
-    font-weight: 600; color: var(--brown); border-radius: 8px; cursor: pointer;
+    flex: 1; border: 0; background: transparent; padding: 10px; font-size: 14px; font-family: inherit;
+    font-weight: 600; color: var(--muted); border-radius: 9px; cursor: pointer; transition: color .15s, background .15s;
   }
-  .tabs button.active { background: var(--honey); color: var(--black); }
+  .tabs button:hover { color: var(--text); }
+  .tabs button.active { background: linear-gradient(180deg, var(--gold-hi), var(--gold) 60%, var(--gold-lo)); color: #111; }
 
-  .view { padding: 20px 28px 28px; display: none; }
+  .view { padding: 22px 32px 30px; display: none; }
   .view.active { display: block; }
-  label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 6px; }
+  label { display: block; font-size: 12px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: #bdbdbd; margin: 16px 0 7px; }
   input {
-    width: 100%; padding: 11px 12px; font-size: 15px; border: 2px solid #e8dcb5;
-    border-radius: 10px; outline: none; transition: border-color .15s;
+    width: 100%; padding: 12px 14px; font-size: 15px; font-family: inherit; color: var(--text);
+    background: #0b0b0b; border: 1px solid var(--line); border-radius: 10px; outline: none;
+    transition: border-color .15s, box-shadow .15s;
   }
-  input:focus { border-color: var(--honey); }
-  input.invalid, input.invalid:focus { border-color: var(--error); }
-  .hint { font-size: 12px; color: var(--brown); margin-top: 5px; }
+  input::placeholder { color: #5f5f5f; }
+  input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(245, 179, 1, 0.15); }
+  input.invalid, input.invalid:focus { border-color: var(--error); box-shadow: 0 0 0 3px rgba(255, 107, 94, 0.12); }
+  input.code { font-size: 26px; letter-spacing: 10px; text-align: center; font-variant-numeric: tabular-nums; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
   .submit {
-    width: 100%; margin-top: 22px; padding: 12px; font-size: 16px; font-weight: 700;
-    color: var(--black); background: var(--honey); border: 2px solid var(--black);
-    border-radius: 10px; cursor: pointer; transition: background .15s, transform .05s;
+    width: 100%; margin-top: 24px; padding: 13px; font-size: 15px; font-weight: 700; font-family: inherit; letter-spacing: .3px;
+    color: #111; background: linear-gradient(180deg, var(--gold-hi), var(--gold) 55%, var(--gold-lo));
+    border: 0; border-radius: 10px; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(245, 179, 1, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    transition: filter .15s, transform .05s;
   }
-  .submit:hover { background: var(--honey-light); }
+  .submit:hover { filter: brightness(1.07); }
   .submit:active { transform: translateY(1px); }
   .submit:disabled { opacity: .6; cursor: wait; }
-  .submit.secondary { background: #fff; }
+  .submit.secondary { background: transparent; color: var(--gold-hi); border: 1px solid rgba(245, 179, 1, 0.5); box-shadow: none; }
+  .submit.secondary:hover { background: rgba(245, 179, 1, 0.08); }
   .link {
-    display: block; margin: 14px auto 0; background: none; border: 0; padding: 0;
-    color: var(--brown); font-size: 13px; text-decoration: underline; cursor: pointer;
+    display: block; margin: 16px auto 0; background: none; border: 0; padding: 0; font-family: inherit;
+    color: var(--muted); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
   }
-  input.code { font-size: 24px; letter-spacing: 8px; text-align: center; font-variant-numeric: tabular-nums; }
-  .msg { margin-top: 14px; font-size: 14px; min-height: 20px; }
+  .link:hover { color: var(--gold-hi); }
+  .msg { margin-top: 14px; font-size: 13.5px; min-height: 20px; }
   .msg.error { color: var(--error); }
   .msg.ok { color: var(--ok); }
   .banner {
-    margin: 16px 28px 0; padding: 12px 14px; border-radius: 10px; font-size: 13px;
-    background: #fdecea; color: var(--error); border: 1px solid #f5c2bd; display: none;
+    margin: 18px 32px 0; padding: 12px 14px; border-radius: 10px; font-size: 13px;
+    background: rgba(255, 107, 94, 0.08); color: var(--error); border: 1px solid rgba(255, 107, 94, 0.3); display: none;
   }
   .center { text-align: center; }
-  .muted { color: var(--brown); }
-  footer { text-align: center; font-size: 12px; color: var(--brown); padding: 0 20px 18px; }
+  .muted { color: var(--muted); line-height: 1.5; }
+  .muted strong { color: var(--text); }
+  footer { text-align: center; font-size: 11.5px; letter-spacing: .5px; color: #6d6d6d; padding: 0 20px 22px; }
+  footer span { color: var(--gold); }
 </style>
 </head>
 <body>
+  <svg class="deco deco-grid" viewBox="-60 -60 520 560" aria-hidden="true">
+  <defs>
+    <radialGradient id="gridFade" cx="0" cy="0" r="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="1"/>
+      <stop offset="0.75" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="gridMask"><rect x="-60" y="-60" width="520" height="560" fill="url(#gridFade)"/></mask>
+  </defs>
+  <g mask="url(#gridMask)" fill="#0b0b0b" stroke="#c9a227" stroke-width="1.2">
+    <polygon points="0.0,-58.0 50.2,-29.0 50.2,29.0 0.0,58.0 -50.2,29.0 -50.2,-29.0"/><polygon points="100.5,-58.0 150.7,-29.0 150.7,29.0 100.5,58.0 50.2,29.0 50.2,-29.0"/><polygon points="200.9,-58.0 251.1,-29.0 251.1,29.0 200.9,58.0 150.7,29.0 150.7,-29.0"/><polygon points="301.4,-58.0 351.6,-29.0 351.6,29.0 301.4,58.0 251.1,29.0 251.1,-29.0"/><polygon points="401.8,-58.0 452.1,-29.0 452.1,29.0 401.8,58.0 351.6,29.0 351.6,-29.0"/><polygon points="50.2,29.0 100.5,58.0 100.5,116.0 50.2,145.0 -0.0,116.0 0.0,58.0"/><polygon points="150.7,29.0 200.9,58.0 200.9,116.0 150.7,145.0 100.5,116.0 100.5,58.0"/><polygon points="251.1,29.0 301.4,58.0 301.4,116.0 251.1,145.0 200.9,116.0 200.9,58.0"/><polygon points="351.6,29.0 401.8,58.0 401.8,116.0 351.6,145.0 301.4,116.0 301.4,58.0"/><polygon points="452.1,29.0 502.3,58.0 502.3,116.0 452.1,145.0 401.8,116.0 401.8,58.0"/><polygon points="0.0,116.0 50.2,145.0 50.2,203.0 0.0,232.0 -50.2,203.0 -50.2,145.0"/><polygon points="100.5,116.0 150.7,145.0 150.7,203.0 100.5,232.0 50.2,203.0 50.2,145.0"/><polygon points="200.9,116.0 251.1,145.0 251.1,203.0 200.9,232.0 150.7,203.0 150.7,145.0"/><polygon points="301.4,116.0 351.6,145.0 351.6,203.0 301.4,232.0 251.1,203.0 251.1,145.0"/><polygon points="401.8,116.0 452.1,145.0 452.1,203.0 401.8,232.0 351.6,203.0 351.6,145.0"/><polygon points="50.2,203.0 100.5,232.0 100.5,290.0 50.2,319.0 -0.0,290.0 0.0,232.0"/><polygon points="150.7,203.0 200.9,232.0 200.9,290.0 150.7,319.0 100.5,290.0 100.5,232.0"/><polygon points="251.1,203.0 301.4,232.0 301.4,290.0 251.1,319.0 200.9,290.0 200.9,232.0"/><polygon points="351.6,203.0 401.8,232.0 401.8,290.0 351.6,319.0 301.4,290.0 301.4,232.0"/><polygon points="452.1,203.0 502.3,232.0 502.3,290.0 452.1,319.0 401.8,290.0 401.8,232.0"/><polygon points="0.0,290.0 50.2,319.0 50.2,377.0 0.0,406.0 -50.2,377.0 -50.2,319.0"/><polygon points="100.5,290.0 150.7,319.0 150.7,377.0 100.5,406.0 50.2,377.0 50.2,319.0"/><polygon points="200.9,290.0 251.1,319.0 251.1,377.0 200.9,406.0 150.7,377.0 150.7,319.0"/><polygon points="301.4,290.0 351.6,319.0 351.6,377.0 301.4,406.0 251.1,377.0 251.1,319.0"/><polygon points="401.8,290.0 452.1,319.0 452.1,377.0 401.8,406.0 351.6,377.0 351.6,319.0"/><polygon points="50.2,377.0 100.5,406.0 100.5,464.0 50.2,493.0 -0.0,464.0 0.0,406.0"/><polygon points="150.7,377.0 200.9,406.0 200.9,464.0 150.7,493.0 100.5,464.0 100.5,406.0"/><polygon points="251.1,377.0 301.4,406.0 301.4,464.0 251.1,493.0 200.9,464.0 200.9,406.0"/><polygon points="351.6,377.0 401.8,406.0 401.8,464.0 351.6,493.0 301.4,464.0 301.4,406.0"/><polygon points="452.1,377.0 502.3,406.0 502.3,464.0 452.1,493.0 401.8,464.0 401.8,406.0"/>
+  </g>
+</svg>
+  <svg class="deco deco-cluster" viewBox="-80 200 640 400" aria-hidden="true">
+  <defs>
+    <linearGradient id="goldTop" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe27a"/><stop offset="0.45" stop-color="#f5b301"/><stop offset="1" stop-color="#b87700"/>
+    </linearGradient>
+    <linearGradient id="goldSide" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8a4a00"/><stop offset="1" stop-color="#3d1f00"/>
+    </linearGradient>
+    <linearGradient id="darkTop" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3a3a3a"/><stop offset="0.5" stop-color="#1c1c1c"/><stop offset="1" stop-color="#0d0d0d"/>
+    </linearGradient>
+    <linearGradient id="darkSide" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#141414"/><stop offset="1" stop-color="#050505"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="30"/></filter>
+  </defs>
+  <ellipse cx="260" cy="470" rx="260" ry="90" fill="#f5b301" opacity="0.18" filter="url(#glow)"/>
+  <polygon points="215.0,319.4 180.0,380.0 110.0,380.0 75.0,319.4 75.0,341.4 110.0,402.0 180.0,402.0 215.0,341.4" fill="url(#goldSide)"/><polygon points="215.0,319.4 180.0,380.0 110.0,380.0 75.0,319.4 110.0,258.8 180.0,258.8" fill="url(#goldTop)" stroke="#ffe58a" stroke-opacity="0.5" stroke-width="1"/><polygon points="110.0,380.0 75.0,440.6 5.0,440.6 -30.0,380.0 -30.0,402.0 5.0,462.6 75.0,462.6 110.0,402.0" fill="url(#darkSide)"/><polygon points="110.0,380.0 75.0,440.6 5.0,440.6 -30.0,380.0 5.0,319.4 75.0,319.4" fill="url(#darkTop)" stroke="#3a3a3a" stroke-opacity="0.5" stroke-width="1"/><polygon points="320.0,380.0 285.0,440.6 215.0,440.6 180.0,380.0 180.0,402.0 215.0,462.6 285.0,462.6 320.0,402.0" fill="url(#goldSide)"/><polygon points="320.0,380.0 285.0,440.6 215.0,440.6 180.0,380.0 215.0,319.4 285.0,319.4" fill="url(#goldTop)" stroke="#ffe58a" stroke-opacity="0.5" stroke-width="1"/><polygon points="215.0,440.6 180.0,501.2 110.0,501.2 75.0,440.6 75.0,462.6 110.0,523.2 180.0,523.2 215.0,462.6" fill="url(#darkSide)"/><polygon points="215.0,440.6 180.0,501.2 110.0,501.2 75.0,440.6 110.0,380.0 180.0,380.0" fill="url(#darkTop)" stroke="#3a3a3a" stroke-opacity="0.5" stroke-width="1"/><polygon points="425.0,440.6 390.0,501.2 320.0,501.2 285.0,440.6 285.0,462.6 320.0,523.2 390.0,523.2 425.0,462.6" fill="url(#goldSide)"/><polygon points="425.0,440.6 390.0,501.2 320.0,501.2 285.0,440.6 320.0,380.0 390.0,380.0" fill="url(#goldTop)" stroke="#ffe58a" stroke-opacity="0.5" stroke-width="1"/><polygon points="5.0,440.6 -30.0,501.2 -100.0,501.2 -135.0,440.6 -135.0,462.6 -100.0,523.2 -30.0,523.2 5.0,462.6" fill="url(#darkSide)"/><polygon points="5.0,440.6 -30.0,501.2 -100.0,501.2 -135.0,440.6 -100.0,380.0 -30.0,380.0" fill="url(#darkTop)" stroke="#3a3a3a" stroke-opacity="0.5" stroke-width="1"/><polygon points="320.0,501.2 285.0,561.9 215.0,561.9 180.0,501.2 180.0,523.2 215.0,583.9 285.0,583.9 320.0,523.2" fill="url(#darkSide)"/><polygon points="320.0,501.2 285.0,561.9 215.0,561.9 180.0,501.2 215.0,440.6 285.0,440.6" fill="url(#darkTop)" stroke="#3a3a3a" stroke-opacity="0.5" stroke-width="1"/><polygon points="530.0,501.2 495.0,561.9 425.0,561.9 390.0,501.2 390.0,523.2 425.0,583.9 495.0,583.9 530.0,523.2" fill="url(#goldSide)"/><polygon points="530.0,501.2 495.0,561.9 425.0,561.9 390.0,501.2 425.0,440.6 495.0,440.6" fill="url(#goldTop)" stroke="#ffe58a" stroke-opacity="0.5" stroke-width="1"/>
+  <g fill="#111">
+      <circle cx="125.0" cy="305.3782217350893" r="9"/><circle cx="165.0" cy="305.3782217350893" r="9"/><circle cx="145.0" cy="319.3782217350893" r="9"/>
+      <circle cx="125.0" cy="333.3782217350893" r="9"/><circle cx="165.0" cy="333.3782217350893" r="9"/></g>
+</svg>
   <main class="card">
-    <div class="stripe"></div>
     <header>
-      <span class="bee" aria-hidden="true">🐝</span>
-      <h1>The Hive</h1>
+      <svg class="logo" viewBox="0 0 100 100" aria-hidden="true">
+        <defs><linearGradient id="logoGold" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#ffe27a"/><stop offset="0.5" stop-color="#f5b301"/><stop offset="1" stop-color="#b87700"/>
+        </linearGradient></defs>
+        <polygon points="96,50 73,90 27,90 4,50 27,10 73,10" fill="url(#logoGold)"/>
+        <g fill="#111"><circle cx="36" cy="38" r="7"/><circle cx="64" cy="38" r="7"/><circle cx="50" cy="50" r="7"/>
+          <circle cx="36" cy="62" r="7"/><circle cx="64" cy="62" r="7"/></g>
+      </svg>
+      <h1>The <span>Hive</span></h1>
       <p class="sub">Employee accounts, for <strong>@mailbox366.com</strong> only</p>
     </header>
 
@@ -172,7 +234,7 @@
     <!-- Enter the code from the email -->
     <form id="verify" class="view" novalidate>
       <div class="center">
-        <h2>Check your inbox 📬</h2>
+        <h2>Check your inbox</h2>
         <p class="muted">We sent an email to <strong id="vf-email"></strong>.<br>
           Click the link in it, or enter the code below
           <span id="vf-purpose">to activate your account</span>.</p>
@@ -190,7 +252,7 @@
     <!-- Signed in -->
     <section id="welcome" class="view">
       <div class="center">
-        <h2>Welcome, <span id="w-name"></span> 🍯</h2>
+        <h2>Welcome, <span id="w-name"></span></h2>
         <p class="muted" id="w-email"></p>
       </div>
       <form id="profile" novalidate>
@@ -202,8 +264,7 @@
       <button class="submit" id="signout" type="button">Sign out</button>
     </section>
 
-    <footer>Busy bees only · mailbox366.com</footer>
-    <div class="stripe"></div>
+    <footer>THE HIVE <span>·</span> MAILBOX366.COM</footer>
   </main>
 
 <script src="config.js"></script>
@@ -404,7 +465,7 @@
       ? await db.auth.resetPasswordForEmail(pending.email, { redirectTo: pageUrl })
       : await db.auth.resend({ type: "signup", email: pending.email, options: { emailRedirectTo: pageUrl } });
     if (error) return show(form, friendlyAuthError(error), "error");
-    show(form, "A new code is on its way. 🐝", "ok");
+    show(form, "A new email is on its way.", "ok");
   });
 
   // Edit name
