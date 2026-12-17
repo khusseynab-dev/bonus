@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Hive · Employee Accounts</title>
+<style>
+  :root {
+    --honey: #f5b301;
+    --honey-light: #ffd54a;
+    --honey-pale: #fff6d6;
+    --black: #1d1a14;
+    --brown: #5a4208;
+    --error: #b3261e;
+    --ok: #2e7d32;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--black);
+    background-color: var(--honey-pale);
+    /* honeycomb pattern */
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='98' viewBox='0 0 56 98'%3E%3Cpath d='M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 98M28 0L28 -32' fill='none' stroke='%23f5b301' stroke-opacity='0.25' stroke-width='2'/%3E%3C/svg%3E");
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .card {
+    width: 100%;
+    max-width: 420px;
+    background: #fff;
+    border-radius: 18px;
+    box-shadow: 0 12px 40px rgba(90, 66, 8, 0.18);
+    overflow: hidden;
+  }
+  .stripe {
+    height: 14px;
+    background: repeating-linear-gradient(-45deg, var(--black) 0 14px, var(--honey) 14px 28px);
+  }
+  header { text-align: center; padding: 28px 28px 8px; }
+  .bee { font-size: 46px; line-height: 1; display: inline-block; animation: buzz 3s ease-in-out infinite; }
+  @keyframes buzz {
+    0%, 100% { transform: translate(0, 0) rotate(0); }
+    25% { transform: translate(3px, -4px) rotate(4deg); }
+    75% { transform: translate(-3px, -2px) rotate(-4deg); }
+  }
+  h1 { margin: 10px 0 4px; font-size: 26px; }
+  .sub { margin: 0; color: var(--brown); font-size: 14px; }
+
+  .tabs { display: flex; margin: 20px 28px 0; background: var(--honey-pale); border-radius: 10px; padding: 4px; }
+  .tabs button {
+    flex: 1; border: 0; background: transparent; padding: 10px; font-size: 15px;
+    font-weight: 600; color: var(--brown); border-radius: 8px; cursor: pointer;
+  }
+  .tabs button.active { background: var(--honey); color: var(--black); }
+
+  form { padding: 20px 28px 28px; display: none; }
+  form.active { display: block; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 6px; }
+  input {
+    width: 100%; padding: 11px 12px; font-size: 15px; border: 2px solid #e8dcb5;
+    border-radius: 10px; outline: none; transition: border-color .15s;
+  }
+  input:focus { border-color: var(--honey); }
+  input.invalid, input.invalid:focus { border-color: var(--error); }
+  .hint { font-size: 12px; color: var(--brown); margin-top: 5px; }
+  .submit {
+    width: 100%; margin-top: 22px; padding: 12px; font-size: 16px; font-weight: 700;
+    color: var(--black); background: var(--honey); border: 2px solid var(--black);
+    border-radius: 10px; cursor: pointer; transition: background .15s, transform .05s;
+  }
+  .submit:hover { background: var(--honey-light); }
+  .submit:active { transform: translateY(1px); }
+  .msg { margin-top: 14px; font-size: 14px; min-height: 20px; }
+  .msg.error { color: var(--error); }
+  .msg.ok { color: var(--ok); }
+
+  #welcome { display: none; padding: 28px; text-align: center; }
+  #welcome h2 { margin: 0 0 8px; }
+  #welcome p { color: var(--brown); }
+  footer { text-align: center; font-size: 12px; color: var(--brown); padding: 0 20px 18px; }
+</style>
+</head>
+<body>
+  <main class="card">
+    <div class="stripe"></div>
+    <header>
+      <span class="bee" aria-hidden="true">🐝</span>
+      <h1>The Hive</h1>
+      <p class="sub">Employee accounts, for <strong>@mailbox366.com</strong> only</p>
+    </header>
+
+    <div class="tabs" role="tablist" id="tabs">
+      <button type="button" class="active" data-tab="signup">Create account</button>
+      <button type="button" data-tab="signin">Sign in</button>
+    </div>
+
+    <form id="signup" class="active" novalidate>
+      <label for="su-name">Full name</label>
+      <input id="su-name" autocomplete="name" required>
+
+      <label for="su-email">Work email</label>
+      <input id="su-email" type="email" autocomplete="email" placeholder="you@mailbox366.com" required>
+      <div class="hint">Only emails ending in @mailbox366.com can sign up.</div>
+
+      <label for="su-pass">Password</label>
+      <input id="su-pass" type="password" autocomplete="new-password" minlength="8" required>
+      <div class="hint">At least 8 characters.</div>
+
+      <label for="su-pass2">Confirm password</label>
+      <input id="su-pass2" type="password" autocomplete="new-password" required>
+
+      <button class="submit" type="submit">Join the hive</button>
+      <div class="msg" id="su-msg" role="alert"></div>
+    </form>
+
+    <form id="signin" novalidate>
+      <label for="si-email">Work email</label>
+      <input id="si-email" type="email" autocomplete="email" placeholder="you@mailbox366.com" required>
+
+      <label for="si-pass">Password</label>
+      <input id="si-pass" type="password" autocomplete="current-password" required>
+
+      <button class="submit" type="submit">Sign in</button>
+      <div class="msg" id="si-msg" role="alert"></div>
+    </form>
+
+    <section id="welcome">
+      <h2>Welcome, <span id="w-name"></span> 🍯</h2>
+      <p id="w-email"></p>
+      <button class="submit" id="signout" type="button">Sign out</button>
+    </section>
+
+    <footer>Busy bees only · mailbox366.com</footer>
+    <div class="stripe"></div>
+  </main>
+
+<script>
+  const ALLOWED_DOMAIN = "mailbox366.com";
+  const STORE_KEY = "hive_accounts";
+  const SESSION_KEY = "hive_session";
+
+  // Exactly one "@", a non-empty local part, and the domain must be exactly mailbox366.com
+  // (rejects things like a@mailbox366.com.evil.com or a@sub.mailbox366.com).
+  function isAllowedEmail(email) {
+    const e = email.trim().toLowerCase();
+    const parts = e.split("@");
+    if (parts.length !== 2) return false;
+    const [local, domain] = parts;
+    return /^[a-z0-9._%+-]+$/.test(local) && domain === ALLOWED_DOMAIN;
+  }
+
+  async function hash(text) {
+    const data = new TextEncoder().encode(text);
+    const buf = await crypto.subtle.digest("SHA-256", data);
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  const loadAccounts = () => JSON.parse(localStorage.getItem(STORE_KEY) || "{}");
+  const saveAccounts = a => localStorage.setItem(STORE_KEY, JSON.stringify(a));
+
+  function show(msgEl, text, type) {
+    msgEl.textContent = text;
+    msgEl.className = "msg " + type;
+  }
+
+  // Tabs
+  document.getElementById("tabs").addEventListener("click", e => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b === btn));
+    document.querySelectorAll("form").forEach(f => f.classList.toggle("active", f.id === btn.dataset.tab));
+    document.querySelectorAll(".msg").forEach(m => { m.textContent = ""; m.className = "msg"; });
+  });
+
+  // Live check on the sign-up email
+  const suEmail = document.getElementById("su-email");
+  suEmail.addEventListener("input", () => {
+    suEmail.classList.toggle("invalid", suEmail.value.length > 0 && !isAllowedEmail(suEmail.value));
+  });
+
+  // Sign up
+  document.getElementById("signup").addEventListener("submit", async e => {
+    e.preventDefault();
+    const msg = document.getElementById("su-msg");
+    const name = document.getElementById("su-name").value.trim();
+    const email = suEmail.value.trim().toLowerCase();
+    const pass = document.getElementById("su-pass").value;
+    const pass2 = document.getElementById("su-pass2").value;
+
+    if (!name) return show(msg, "Please enter your name.", "error");
+    if (!isAllowedEmail(email)) return show(msg, "Only @mailbox366.com email addresses can create an account.", "error");
+    if (pass.length < 8) return show(msg, "Password must be at least 8 characters.", "error");
+    if (pass !== pass2) return show(msg, "Passwords don't match.", "error");
+
+    const accounts = loadAccounts();
+    if (accounts[email]) return show(msg, "An account with this email already exists. Try signing in.", "error");
+
+    accounts[email] = { name, passHash: await hash(email + ":" + pass), created: new Date().toISOString() };
+    saveAccounts(accounts);
+    e.target.reset();
+    show(msg, "Account created! 🐝 You can sign in now.", "ok");
+  });
+
+  // Sign in
+  document.getElementById("signin").addEventListener("submit", async e => {
+    e.preventDefault();
+    const msg = document.getElementById("si-msg");
+    const email = document.getElementById("si-email").value.trim().toLowerCase();
+    const pass = document.getElementById("si-pass").value;
+
+    if (!isAllowedEmail(email)) return show(msg, "Use your @mailbox366.com email address.", "error");
+    const acc = loadAccounts()[email];
+    if (!acc || acc.passHash !== await hash(email + ":" + pass)) {
+      return show(msg, "Wrong email or password.", "error");
+    }
+    sessionStorage.setItem(SESSION_KEY, email);
+    renderSession();
+  });
+
+  document.getElementById("signout").addEventListener("click", () => {
+    sessionStorage.removeItem(SESSION_KEY);
+    renderSession();
+  });
+
+  function renderSession() {
+    const email = sessionStorage.getItem(SESSION_KEY);
+    const acc = email && loadAccounts()[email];
+    const loggedIn = Boolean(acc);
+    document.getElementById("tabs").style.display = loggedIn ? "none" : "flex";
+    document.querySelectorAll("form").forEach(f => f.style.display = loggedIn ? "none" : "");
+    document.getElementById("welcome").style.display = loggedIn ? "block" : "none";
+    if (loggedIn) {
+      document.getElementById("w-name").textContent = acc.name;
+      document.getElementById("w-email").textContent = email;
+    }
+  }
+  renderSession();
+</script>
+</body>
+</html>
