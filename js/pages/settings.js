@@ -1,0 +1,76 @@
+import { db, state, h, q, pageHead, toast, errText, loadLists, loadPeople, memberName, fetchAll } from "../core.js";
+
+const T = () => {
+  const L = state.lists;
+  return {
+    countries: { label: "Countries", order: "name", cols: [["name", "Country"], ["region_id", "Region", "select", L.regions], ["active", "Active", "bool"]] },
+    regions: { label: "Regions & minimums", order: "sort", cols: [["name", "Region"], ["monthly_minimum", "Monthly minimum", "int"], ["sort", "Order", "int"]] },
+    sources: { label: "Sources", order: "sort", cols: [["name", "Source"], ["counts_as_onboarding", "Counts as onboarding", "bool"], ["active", "Active", "bool"], ["sort", "Order", "int"]] },
+    deposit_methods: { label: "Deposit methods", order: "name", cols: [["name", "Method"], ["active", "Active", "bool"]] },
+    projects: { label: "Projects", order: "name", cols: [["name", "Project"], ["active", "Active", "bool"]] },
+    groups: { label: "Groups", order: "name", cols: [["name", "Group"], ["department_id", "Department", "select", L.departments], ["region_id", "Region (sets minimum)", "select", L.regions], ["lead_member_id", "Group lead", "select", null], ["active", "Active", "bool"]] },
+    departments: { label: "Departments", order: "name", cols: [["name", "Department"], ["has_tree", "Sees MENA Tree", "bool"]] },
+    history_aliases: { label: "Old-data names", key: "alias", order: "alias", cols: [["alias", "Name in old sheet"], ["employee_id", "Employee", "select", null]], note: "Links the SM names in imported old data to employees, so each person sees the first deposits they brought." },
+  };
+};
+
+export async function render(main, params) {
+  const tab = params.get("tab") || "countries";
+  const tables = T();
+  const cfg = tables[tab];
+  const P = await loadPeople(true);
+  if (tab === "groups") cfg.cols[3][3] = P.members.filter((m) => m.status === "active").map((m) => ({ id: m.id, name: memberName(m, P) }));
+  if (tab === "history_aliases") cfg.cols[1][3] = P.employees.map((e) => ({ id: e.id, name: e.name_en }));
+  const key = cfg.key || "id";
+  const rows = await fetchAll(() => db.from(tab).select("*").order(cfg.order));
+  let extra = "";
+  if (tab === "history_aliases") {
+    // SM names in old data with no link yet
+    const raw = await fetchAll(() => db.from("onboardings").select("sm_raw").eq("is_historical", true).is("employee_id", null));
+    const cnt = {}; raw.forEach((r) => r.sm_raw && (cnt[r.sm_raw] = (cnt[r.sm_raw] || 0) + 1));
+    const known = new Set(rows.map((r) => r.alias));
+    const open = Object.entries(cnt).filter(([k]) => !known.has(k)).sort((a, b) => b[1] - a[1]);
+    extra = `<div class="card" style="margin-top:16px"><h3>Unlinked names in old data (${open.length})</h3><p class="muted" style="font-size:13px;margin-top:-6px">Usually people who have left. Add a row above to link one; then press “Apply links”.</p>
+      <div class="row">${open.map(([k, n]) => `<span class="pill mute">${h(k)} · ${n}</span>`).join("")}</div>
+      <div class="row" style="margin-top:12px"><button class="btn sm" id="apply">Apply links to old data</button></div></div>`;
+  }
+  const cell = (r, [k, , type, opts]) => {
+    const v = r?.[k];
+    if (type === "bool") return `<input type="checkbox" name="${k}" ${v ? "checked" : ""}>`;
+    if (type === "select") return `<select name="${k}"><option value="">–</option>${opts.map((o) => `<option value="${o.id}" ${String(o.id) === String(v) ? "selected" : ""}>${h(o.name)}</option>`).join("")}</select>`;
+    return `<input name="${k}" ${type === "int" ? 'type="number" min="0"' : ""} value="${h(v ?? "")}" ${k === key && r ? "readonly" : ""}>`;
+  };
+  main.innerHTML = pageHead("Settings", "Lists used in the forms. A new department can get its own lists without code.") +
+    `<div class="tabs">${Object.entries(tables).map(([k, t]) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}">${t.label}</button>`).join("")}</div>
+    <div class="card">${cfg.note ? `<p class="muted" style="font-size:13px;margin-top:0">${cfg.note}</p>` : ""}<div class="table-wrap"><table><thead><tr>${cfg.cols.map((c) => `<th>${c[1]}</th>`).join("")}<th></th></tr></thead><tbody>
+      ${rows.map((r) => `<tr data-k="${h(r[key])}">${cfg.cols.map((c) => `<td>${cell(r, c)}</td>`).join("")}<td style="white-space:nowrap"><button class="btn plain sm" data-save>Save</button> <button class="btn danger sm" data-del title="Delete">✕</button></td></tr>`).join("")}
+      <tr data-new>${cfg.cols.map((c) => `<td>${cell(null, c)}</td>`).join("")}<td><button class="btn sm" data-save>Add</button></td></tr>
+    </tbody></table></div><p class="muted" style="font-size:12.5px">Tip: untick “Active” instead of deleting anything already used in reports.</p></div>${extra}`;
+
+  main.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => (location.hash = "#/settings?tab=" + b.dataset.tab)));
+  main.querySelectorAll("[data-save]").forEach((b) => (b.onclick = async () => {
+    const tr = b.closest("tr"), rec = {};
+    for (const [k, , type] of cfg.cols) {
+      const el = tr.querySelector(`[name=${k}]`);
+      rec[k] = type === "bool" ? el.checked : type === "int" ? +el.value || 0 : type === "select" ? (el.value === "" ? null : (k.endsWith("member_id") ? el.value : +el.value)) : el.value.trim();
+    }
+    if (!rec[cfg.cols[0][0]]) return toast("Name is required", "error");
+    const res = tr.dataset.new !== undefined ? await db.from(tab).insert(rec) : await db.from(tab).update(rec).eq(key, tr.dataset.k);
+    if (res.error) return toast(errText(res.error), "error");
+    toast("Saved"); await loadLists(true); render(main, params);
+  }));
+  main.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => {
+    if (!confirm("Delete this row?")) return;
+    const { error } = await db.from(tab).delete().eq(key, b.closest("tr").dataset.k);
+    if (error) return toast(/foreign key|violates/.test(error.message) ? "It's used somewhere. Untick “Active” instead." : errText(error), "error");
+    await loadLists(true); render(main, params);
+  }));
+  main.querySelector("#apply")?.addEventListener("click", async () => {
+    for (const r of await q(db.from("history_aliases").select("*"))) {
+      if (!r.employee_id) continue;
+      const { error } = await db.from("onboardings").update({ employee_id: r.employee_id }).eq("is_historical", true).eq("sm_raw", r.alias).is("employee_id", null);
+      if (error) return toast(errText(error), "error");
+    }
+    toast("Old data linked"); render(main, params);
+  });
+}

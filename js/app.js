@@ -1,0 +1,132 @@
+import { db, state, h, $, initials, ROLE_LABEL, isAdmin, seesAll, isHR, isGroupLead, inTreeDept, canEditTree, fillsReports, loadLists, errText } from "./core.js";
+
+const ICON = {
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  tree: '<rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-5h14v5"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  report: '<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h8M9 17h6"/>',
+  onb: '<circle cx="12" cy="12" r="9"/><path d="M12 7v10M8.5 9.5c0-1.4 1.6-2.5 3.5-2.5s3.5 1 3.5 2.5-1.6 2-3.5 2.5-3.5 1.1-3.5 2.5 1.6 2.5 3.5 2.5 3.5-1.1 3.5-2.5"/>',
+  team: '<circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6M15 14.5c3 0 6 1.8 6 5"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
+  members: '<path d="M16 11l2 2 4-4"/><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7"/>',
+  hr: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17c.6-2 2-3 3.5-3s2.9 1 3.5 3M15 9h3M15 13h3"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+};
+
+// route -> { label, icon, show(), load() }
+const ROUTES = {
+  home:       { label: "Home", icon: "home", show: () => true, load: () => import("./pages/home.js") },
+  tree:       { label: "MENA Tree", icon: "tree", show: () => inTreeDept(), load: () => import("./pages/tree.js") },
+  "tree-history": { label: "Tree history", icon: "history", show: () => inTreeDept() && canEditTree(), load: () => import("./pages/treehistory.js"), hidden: true },
+  dashboard:  { label: "Dashboard", icon: "chart", show: () => true, load: () => import("./pages/dashboard.js") },
+  report:     { label: "Daily report", icon: "report", show: () => fillsReports(), load: () => import("./pages/report.js") },
+  onboarding: { label: "My Onboarding", icon: "onb", show: () => fillsReports(), load: () => import("./pages/onboarding.js") },
+  team:       { label: "Team", icon: "team", show: () => isGroupLead() || seesAll(), load: () => import("./pages/team.js") },
+  search:     { label: "Search", icon: "search", show: () => true, load: () => import("./pages/search.js") },
+  account:    { label: "My account", icon: "user", show: () => true, load: () => import("./pages/account.js") },
+  sep:        { sep: "Admin", show: () => isAdmin() || isHR() },
+  hr:         { label: "Employee records", icon: "hr", show: () => isHR(), load: () => import("./pages/hr.js") },
+  members:    { label: "Members", icon: "members", show: () => isAdmin() || !!state.member?.can_edit_employees, load: () => import("./pages/members.js") },
+  settings:   { label: "Settings", icon: "settings", show: () => isAdmin(), load: () => import("./pages/settings.js") },
+};
+
+const main = $("#main");
+
+function logo(cls = "logo") {
+  return `<svg class="${cls}" viewBox="0 0 100 100"><defs><linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset=".5" stop-color="#f5b301"/><stop offset="1" stop-color="#b87700"/></linearGradient></defs><polygon points="96,50 73,90 27,90 4,50 27,10 73,10" fill="url(#lg2)"/><g fill="#111"><circle cx="36" cy="38" r="7"/><circle cx="64" cy="38" r="7"/><circle cx="50" cy="50" r="7"/><circle cx="36" cy="62" r="7"/><circle cx="64" cy="62" r="7"/></g></svg>`;
+}
+
+function waitPage(status, email) {
+  const txt = {
+    pending: ["Waiting for approval", "Your email is confirmed. An admin needs to approve your account before you can see The Hive. You'll get access as soon as they do. Refresh this page later."],
+    rejected: ["Access not approved", "An admin did not approve this account. If you think this is a mistake, contact your team lead."],
+    deactivated: ["Account deactivated", "This account no longer has access to The Hive. Contact an admin if you need it back."],
+    missing: ["Setting up your account", "We couldn't find your Hive membership yet. Refresh in a moment. If this stays, contact an admin."],
+  }[status] || ["Waiting for approval", ""];
+  $("#side").classList.add("hidden");
+  $("#burger").classList.add("hidden");
+  main.innerHTML = `<div class="wait card gold">
+    ${logo()}
+    <h1 style="margin:14px 0 8px">${h(txt[0])}</h1>
+    <p class="muted" style="line-height:1.6">${h(txt[1])}</p>
+    <p class="muted" style="font-size:13px">Signed in as <b class="gold-t">${h(email)}</b></p>
+    <div class="row" style="justify-content:center;margin-top:16px">
+      <button class="btn sm" id="reload">Refresh</button>
+      <button class="btn ghost sm" id="out2">Sign out</button>
+    </div></div>`;
+  $("#reload").onclick = () => location.reload();
+  $("#out2").onclick = signOut;
+}
+
+async function signOut() {
+  await db.auth.signOut();
+  location.href = "index.html";
+}
+
+function buildNav() {
+  const nav = $("#nav");
+  nav.innerHTML = Object.entries(ROUTES).filter(([, r]) => !r.hidden && r.show()).map(([k, r]) =>
+    r.sep ? `<div class="sep">${h(r.sep)}</div>` :
+    `<a href="#/${k}" data-r="${k}"><svg viewBox="0 0 24 24">${ICON[r.icon]}</svg>${h(r.label)}</a>`).join("");
+  const m = state.member;
+  const name = m.employee?.name_en || m.full_name || m.email;
+  $("#meName").textContent = name;
+  $("#meRole").textContent = [ROLE_LABEL[m.role] || "Member", m.group?.name].filter(Boolean).join(" · ");
+  $("#meAv").textContent = initials(name);
+}
+
+let current = 0;
+async function route() {
+  if (!state.member) return;
+  document.body.classList.remove("nav-open");
+  const [path, qs] = location.hash.replace(/^#\/?/, "").split("?");
+  let key = path || "home";
+  if (!ROUTES[key] || ROUTES[key].sep || !ROUTES[key].show()) key = "home";
+  document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === key || (key === "tree-history" && a.dataset.r === "tree")));
+  const token = ++current;
+  main.innerHTML = `<div class="loading">Loading…</div>`;
+  main.scrollTop = 0;
+  try {
+    const mod = await ROUTES[key].load();
+    if (token !== current) return;
+    await mod.render(main, new URLSearchParams(qs || ""), () => token === current);
+  } catch (e) {
+    console.error(e);
+    if (token === current) main.innerHTML = `<div class="card"><h3>Something went wrong</h3><p class="msg error">${h(errText(e))}</p></div>`;
+  }
+}
+
+async function loadMember(uid) {
+  const { data, error } = await db.from("members")
+    .select("*, employee:employees(*), group:groups!members_group_id_fkey(*), department:departments(*)")
+    .eq("id", uid).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+async function start() {
+  if (!window.HIVE_CONFIG?.SUPABASE_URL) { main.innerHTML = `<div class="card">config.js is missing.</div>`; return; }
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) { location.href = "index.html"; return; }
+  state.user = session.user;
+  let m;
+  try { m = await loadMember(session.user.id); } catch (e) { main.innerHTML = `<div class="card"><p class="msg error">${h(errText(e))}</p></div>`; return; }
+  if (!m) return waitPage("missing", session.user.email);
+  if (m.status !== "active") return waitPage(m.status, session.user.email);
+  state.member = m;
+  await loadLists();
+  $("#side").classList.remove("hidden");
+  buildNav();
+  route();
+}
+
+window.addEventListener("hashchange", route);
+$("#signOut").onclick = signOut;
+$("#burger").onclick = () => document.body.classList.add("nav-open");
+$("#closeNav").onclick = () => document.body.classList.remove("nav-open");
+db.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") location.href = "index.html"; });
+start();
+
+export function refreshMember() { return loadMember(state.user.id).then((m) => { state.member = m; buildNav(); }); }

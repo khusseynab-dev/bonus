@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Hive</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='96,50 73,90 27,90 4,50 27,10 73,10' fill='%23f5b301'/></svg>" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <svg class="deco deco-grid" viewBox="0 0 420 420" aria-hidden="true">
+    <g fill="none" stroke="rgba(245,179,1,.18)" stroke-width="1.2">
+      <polygon points="140,60 105,120 35,120 0,60 35,0 105,0"/><polygon points="245,120 210,180 140,180 105,120 140,60 210,60"/>
+      <polygon points="350,60 315,120 245,120 210,60 245,0 315,0"/><polygon points="245,240 210,300 140,300 105,240 140,180 210,180"/>
+      <polygon points="350,180 315,240 245,240 210,180 245,120 315,120"/><polygon points="420,120 385,180 315,180 280,120 315,60 385,60"/>
+    </g>
+  </svg>
+
+  <button class="burger" id="burger" aria-label="Menu">☰</button>
+
+  <aside class="side hidden" id="side">
+    <button class="close-nav" id="closeNav" aria-label="Close menu">✕</button>
+    <div class="brand">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset=".5" stop-color="#f5b301"/><stop offset="1" stop-color="#b87700"/></linearGradient></defs>
+        <polygon points="96,50 73,90 27,90 4,50 27,10 73,10" fill="url(#lg)"/>
+        <g fill="#111"><circle cx="36" cy="38" r="7"/><circle cx="64" cy="38" r="7"/><circle cx="50" cy="50" r="7"/><circle cx="36" cy="62" r="7"/><circle cx="64" cy="62" r="7"/></g>
+      </svg>
+      <b>The <span>Hive</span></b>
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <div class="me">
+      <div class="av" id="meAv">?</div>
+      <div class="who"><b id="meName"></b><small id="meRole"></small></div>
+      <button class="icon-btn" id="signOut" title="Sign out" aria-label="Sign out">
+        <svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <main class="main" id="main"><div class="loading">Loading The Hive…</div></main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="config.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

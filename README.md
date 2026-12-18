@@ -14,7 +14,9 @@ Accounts are stored securely in [Supabase](https://supabase.com) (free plan is e
 
 | File | What it is |
 |---|---|
-| `index.html` | The page: create account, sign in, forgot password, edit name, sign out |
+| `index.html` | Sign-in page: create account, sign in, forgot password. After sign-in it opens `app.html` |
+| `app.html`, `js/`, `css/app.css` | The Hive app: Home, MENA Tree, Dashboard, Daily report, My Onboarding, Team, Search, My account, Employee records, Members, Settings |
+| `supabase/schema_v2.sql` | Phase 2 database: members and roles, employees, HR data, work Telegrams, daily reports, onboardings, MENA Tree, lists, and all security rules (RLS) |
 | `config.js` | Where you paste your Supabase project URL and public key |
 | `supabase/setup.sql` | Database rules: email-domain lock, profiles table, security |
 | `supabase/email-templates/` | Emails that contain the confirmation code |
@@ -73,5 +75,24 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000.
 
+## Phase 2: the app after sign-in
+
+1. In Supabase, open **SQL Editor → New query**, paste all of `supabase/schema_v2.sql` and press **Run**. It is safe to run again.
+2. Employee data (names, HR fields, Telegrams, tree, old first deposits) is **never stored in this repository**. It is imported straight into Supabase.
+3. New sign-ups wait on a **Waiting for approval** page until an admin approves them on **Members**.
+4. Accounts link to the employee list automatically when the mailbox is `<PC login>@mailbox366.com`.
+
+Who sees what is enforced by the database (row-level security), not just by hiding menu items:
+
+| Role | Sees |
+|---|---|
+| Employee | Own reports, onboardings and account |
+| Group lead | Own data + their group's people, reports and onboardings |
+| Team lead / reporter / head | All of Sales |
+| Admin | Everything, plus Members and Settings |
+| Heads + employee data editors | Restricted HR fields |
+
+Reports and onboardings can only be changed on the same day (Moscow time). After that, only an admin can change them.
+
 ## Seeing who signed up
-In Supabase: **Authentication → Users**, or **Table Editor → profiles**.
+In the app: **Members**. In Supabase: **Authentication → Users**, or **Table Editor → members**.

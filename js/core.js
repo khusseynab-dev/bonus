@@ -1,0 +1,262 @@
+// Shared helpers for The Hive app pages.
+const cfg = window.HIVE_CONFIG || {};
+export const db = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+
+export const state = {
+  user: null,        // auth user
+  member: null,      // members row (+ employee, group)
+  lists: {},         // lookup lists
+};
+
+// ---------- HTML ----------
+export const h = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+export const $ = (sel, root = document) => root.querySelector(sel);
+export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+export const initials = (name) => String(name || "?").replace(/[._]/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
+export const fmtNum = (n, d = 0) => (n == null || isNaN(n) ? "–" : Number(n).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }));
+export const fmtUsd = (n) => (n == null || isNaN(n) ? "–" : "$" + fmtNum(n, 0));
+export const fmtDate = (d) => (d ? new Date(d + (String(d).length === 10 ? "T00:00:00" : "")).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "–");
+export const monthKey = (d) => String(d).slice(0, 7);
+export const monthLabel = (k) => { const [y, m] = k.split("-"); return new Date(+y, +m - 1, 1).toLocaleDateString("en-GB", { month: "short", year: "2-digit" }); };
+
+// Today in Moscow time, matching the database rule
+export function today() {
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  return p; // YYYY-MM-DD
+}
+export const addDays = (iso, n) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+export const monthStart = (iso) => iso.slice(0, 8) + "01";
+
+// ---------- roles ----------
+export const ROLE_LABEL = { employee: "Sales manager", group_lead: "Group lead", team_lead: "Team lead", reporter: "Data reporter", head: "Head", admin: "Admin" };
+export const role = () => state.member?.role;
+export const isAdmin = () => role() === "admin";
+export const seesAll = () => ["team_lead", "reporter", "head", "admin"].includes(role());
+export const isHR = () => ["head", "admin"].includes(role()) || !!state.member?.can_edit_employees;
+export const canEditEmployees = () => isAdmin() || !!state.member?.can_edit_employees;
+export const canEditTree = () => isAdmin() || !!state.member?.can_edit_tree;
+export const isGroupLead = () => role() === "group_lead";
+export const inTreeDept = () => !!state.member?.department?.has_tree;
+export const fillsReports = () => ["employee", "group_lead"].includes(role()) || isAdmin();
+
+// ---------- data ----------
+export async function q(promise) {
+  const { data, error } = await promise;
+  if (error) throw error;
+  return data;
+}
+// Fetch every row (PostgREST returns 1000 at a time)
+export async function fetchAll(build, page = 1000) {
+  let out = [], from = 0;
+  for (;;) {
+    const rows = await q(build().range(from, from + page - 1));
+    out = out.concat(rows);
+    if (rows.length < page) return out;
+    from += page;
+  }
+}
+
+export async function loadLists(force = false) {
+  if (state.lists.loaded && !force) return state.lists;
+  const [regions, countries, sources, methods, projects, groups, departments] = await Promise.all([
+    q(db.from("regions").select("*").order("sort")),
+    q(db.from("countries").select("*").order("name")),
+    q(db.from("sources").select("*").order("sort")),
+    q(db.from("deposit_methods").select("*").order("name")),
+    q(db.from("projects").select("*").order("name")),
+    q(db.from("groups").select("*").order("name")),
+    q(db.from("departments").select("*").order("name")),
+  ]);
+  const by = (arr) => Object.fromEntries(arr.map((x) => [x.id, x]));
+  Object.assign(state.lists, {
+    loaded: true, regions, countries, sources, methods, projects, groups, departments,
+    regionById: by(regions), countryById: by(countries), sourceById: by(sources),
+    methodById: by(methods), projectById: by(projects), groupById: by(groups), departmentById: by(departments),
+  });
+  return state.lists;
+}
+
+export const options = (arr, selected, { label = "name", empty = "" , activeOnly = true } = {}) =>
+  (empty !== null ? `<option value="">${h(empty)}</option>` : "") +
+  arr.filter((x) => !activeOnly || x.active !== false || String(x.id) === String(selected))
+     .map((x) => `<option value="${x.id}" ${String(x.id) === String(selected) ? "selected" : ""}>${h(x[label])}</option>`).join("");
+
+export function regionOfCountry(countryId) {
+  const c = state.lists.countryById?.[countryId];
+  return c ? state.lists.regionById[c.region_id] : null;
+}
+
+// ---------- UI ----------
+export function toast(text, type = "ok") {
+  const t = document.createElement("div");
+  t.className = "toast " + type;
+  t.textContent = text;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), type === "error" ? 6000 : 3000);
+}
+export function errText(e) {
+  const m = (e && (e.message || e.error_description)) || String(e);
+  if (/row-level security/i.test(m)) return "You don't have permission to do that.";
+  return m;
+}
+export function modal(title, bodyHtml) {
+  const bg = document.createElement("div");
+  bg.className = "modal-bg";
+  bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><button class="x" aria-label="Close">✕</button><h2>${h(title)}</h2><div class="body">${bodyHtml}</div></div>`;
+  const close = () => bg.remove();
+  bg.addEventListener("click", (e) => { if (e.target === bg) close(); });
+  bg.querySelector(".x").addEventListener("click", close);
+  document.body.appendChild(bg);
+  return { el: bg.querySelector(".modal"), close };
+}
+export function confirmBox(text) { return window.confirm(text); }
+
+export const loading = (txt = "Loading…") => `<div class="loading">${h(txt)}</div>`;
+
+export function pageHead(title, sub = "", actions = "") {
+  return `<div class="top"><div><h1>${h(title)}</h1>${sub ? `<p>${sub}</p>` : ""}</div><div class="row no-print">${actions}</div></div>`;
+}
+
+export async function withBusy(btn, fn) {
+  btn.disabled = true;
+  try { return await fn(); } finally { btn.disabled = false; }
+}
+
+// ---------- Excel export (SheetJS, loaded on demand) ----------
+let xlsxPromise;
+function loadXlsx() {
+  xlsxPromise ||= new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+    s.onload = () => res(window.XLSX);
+    s.onerror = rej;
+    document.head.appendChild(s);
+  });
+  return xlsxPromise;
+}
+export async function exportExcel(filename, sheets) {
+  try {
+    const XLSX = await loadXlsx();
+    const wb = XLSX.utils.book_new();
+    for (const [name, rows] of Object.entries(sheets)) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), name.slice(0, 31));
+    XLSX.writeFile(wb, filename);
+  } catch (e) {
+    // fallback: CSV of the first sheet
+    const rows = Object.values(sheets)[0] || [];
+    const cols = Object.keys(rows[0] || {});
+    const csv = [cols.join(","), ...rows.map((r) => cols.map((c) => `"${String(r[c] ?? "").replace(/"/g, '""')}"`).join(","))].join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv" }));
+    a.download = filename.replace(/\.xlsx$/, ".csv");
+    a.click();
+  }
+}
+
+// ---------- TG ----------
+export function normTg(v) {
+  const m = String(v || "").trim().match(/^(?:https?:\/\/)?(?:www\.)?(?:t\.me\/|telegram\.me\/|@)?([A-Za-z0-9_]{4,32})\/?$/);
+  return m && /[A-Za-z]/.test(m[1]) ? m[1] : null;
+}
+export const tgLink = (display) => {
+  const u = normTg(display);
+  return u ? `<a class="tg" href="https://t.me/${h(u)}" target="_blank" rel="noopener">✈ @${h(u)}</a>` : "";
+};
+
+// ---------- tiny SVG charts ----------
+export function barChart(items, { height = 200, color = "url(#hiveGold)", valueFmt = fmtNum, maxBars = 40 } = {}) {
+  items = items.slice(-maxBars);
+  if (!items.length) return `<div class="empty">No data for these filters</div>`;
+  const W = Math.max(items.length * 46, 300), H = height, pad = 26;
+  const max = Math.max(...items.map((i) => i.value), 1);
+  const bw = Math.min(34, (W - 30) / items.length - 8);
+  const bars = items.map((it, i) => {
+    const x = 30 + i * ((W - 30) / items.length) + 4;
+    const bh = ((H - pad - 22) * it.value) / max;
+    const y = H - pad - bh;
+    return `<rect x="${x}" y="${y}" width="${bw}" height="${Math.max(bh, 0)}" rx="5" fill="${color}"><title>${h(it.label)}: ${h(valueFmt(it.value))}</title></rect>
+      <text class="val" x="${x + bw / 2}" y="${y - 5}" text-anchor="middle">${h(valueFmt(it.value))}</text>
+      <text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${h(it.label)}</text>`;
+  }).join("");
+  return `<div class="table-wrap"><svg class="chart" viewBox="0 0 ${W} ${H}" style="min-width:${W}px;height:${H}px">
+    <defs><linearGradient id="hiveGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd54a"/><stop offset="1" stop-color="#c88a00"/></linearGradient></defs>
+    <line x1="26" x2="${W}" y1="${H - pad}" y2="${H - pad}" stroke="#262626"/>${bars}</svg></div>`;
+}
+export const SERIES = ["#f5b301", "#8fc9ff", "#7bd88f", "#ff8f6b", "#c39bff", "#9b9b9b"];
+export function stackedChart(keys, series, { height = 220 } = {}) {
+  // keys: x labels; series: [{name, values:[]}]
+  if (!keys.length) return `<div class="empty">No data for these filters</div>`;
+  const W = Math.max(keys.length * 46, 300), H = height, pad = 26;
+  const totals = keys.map((_, i) => series.reduce((s, se) => s + (se.values[i] || 0), 0));
+  const max = Math.max(...totals, 1);
+  const step = (W - 30) / keys.length, bw = Math.min(34, step - 8);
+  let out = "";
+  keys.forEach((k, i) => {
+    let y = H - pad; const x = 30 + i * step + 4;
+    series.forEach((se, si) => {
+      const v = se.values[i] || 0; if (!v) return;
+      const bh = ((H - pad - 22) * v) / max; y -= bh;
+      out += `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" fill="${SERIES[si % SERIES.length]}"><title>${h(k)} · ${h(se.name)}: ${v}</title></rect>`;
+    });
+    out += `<text class="val" x="${x + bw / 2}" y="${y - 5}" text-anchor="middle">${totals[i]}</text><text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${h(k)}</text>`;
+  });
+  const legend = `<div class="legend">${series.map((se, i) => `<span><i style="background:${SERIES[i % SERIES.length]}"></i>${h(se.name)}</span>`).join("")}</div>`;
+  return `<div class="table-wrap"><svg class="chart" viewBox="0 0 ${W} ${H}" style="min-width:${W}px;height:${H}px"><line x1="26" x2="${W}" y1="${H - pad}" y2="${H - pad}" stroke="#262626"/>${out}</svg></div>${legend}`;
+}
+export function hbars(items, { valueFmt = fmtNum, limit = 15 } = {}) {
+  if (!items.length) return `<div class="empty">No data for these filters</div>`;
+  const max = Math.max(...items.map((i) => i.value), 1);
+  return `<div class="hbar">${items.slice(0, limit).map((i) => `<span title="${h(i.label)}">${h(i.label)}</span><span class="t"><i style="width:${(100 * i.value) / max}%"></i></span><span class="n">${h(valueFmt(i.value))}</span>`).join("")}</div>`;
+}
+export function groupCount(rows, keyFn, valFn = () => 1) {
+  const m = new Map();
+  for (const r of rows) { const k = keyFn(r); if (k == null) continue; m.set(k, (m.get(k) || 0) + valFn(r)); }
+  return [...m.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
+}
+
+// ---------- people + onboardings shared by several pages ----------
+let peopleCache;
+// Employees and members this user is allowed to see (RLS decides)
+export async function loadPeople(force = false) {
+  if (peopleCache && !force) return peopleCache;
+  const [employees, members] = await Promise.all([
+    fetchAll(() => db.from("employees").select("id,name_en,reddy_id,pc_login,mailbox,active").order("name_en")),
+    fetchAll(() => db.from("members").select("id,email,full_name,status,role,group_id,employee_id,department_id,start_date,probation_end,can_edit_tree,can_edit_employees,created_at").order("full_name")),
+  ]);
+  const empById = Object.fromEntries(employees.map((e) => [e.id, e]));
+  const memById = Object.fromEntries(members.map((m) => [m.id, m]));
+  const memByEmp = Object.fromEntries(members.filter((m) => m.employee_id).map((m) => [m.employee_id, m]));
+  peopleCache = { employees, members, empById, memById, memByEmp };
+  return peopleCache;
+}
+export const memberName = (m, P) => (m && ((m.employee_id && P?.empById[m.employee_id]?.name_en) || m.full_name || m.email)) || "–";
+
+export const ONB_FIELDS = "id,fd_date,player_id,member_id,employee_id,report_id,country_id,project_id,source_id,method_id,amount,fd_usd,contact,is_historical,sm_raw,country_raw,source_raw,method_raw,team_raw,created_by,created_at";
+export async function loadOnboardings({ from, to, extra } = {}) {
+  return fetchAll(() => {
+    let qy = db.from("onboardings").select(ONB_FIELDS);
+    if (from) qy = qy.gte("fd_date", from);
+    if (to) qy = qy.lte("fd_date", to);
+    if (extra) qy = extra(qy);
+    return qy.order("fd_date", { ascending: false }).order("id", { ascending: false });
+  });
+}
+// Display helpers for one onboarding row
+export function onbView(o, P) {
+  const L = state.lists;
+  const mem = (o.member_id && P?.memById[o.member_id]) || (o.employee_id && P?.memByEmp[o.employee_id]) || null;
+  const who = (o.employee_id && P?.empById[o.employee_id]?.name_en) || (mem && memberName(mem, P)) || o.sm_raw || "–";
+  const country = L.countryById[o.country_id];
+  const region = country ? L.regionById[country.region_id]?.name : null;
+  const group = mem?.group_id ? L.groupById[mem.group_id]?.name : null;
+  const source = L.sourceById[o.source_id];
+  return {
+    who, mem,
+    country: country?.name || o.country_raw || "–",
+    region: region || "Others",
+    group: group || o.team_raw || "–",
+    source: source?.name || o.source_raw || "–",
+    counts: source ? source.counts_as_onboarding !== false : true,
+    project: L.projectById[o.project_id]?.name || "–",
+    method: L.methodById[o.method_id]?.name || o.method_raw || "–",
+  };
+}

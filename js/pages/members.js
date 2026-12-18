@@ -1,0 +1,91 @@
+import { db, state, h, q, pageHead, loadPeople, memberName, ROLE_LABEL, options, modal, toast, errText, isAdmin, fmtDate, withBusy } from "../core.js";
+
+export async function render(main, params) {
+  const L = state.lists;
+  const P = await loadPeople(true);
+  const tab = params.get("tab") || (P.members.some((m) => m.status === "pending") ? "pending" : "active");
+  const linked = new Set(P.members.map((m) => m.employee_id).filter(Boolean));
+  const tabs = {
+    pending: ["Waiting approval", (m) => m.status === "pending"],
+    active: ["Active", (m) => m.status === "active"],
+    unlinked: ["Not linked", (m) => !m.employee_id && m.status !== "rejected"],
+    closed: ["Rejected / deactivated", (m) => ["rejected", "deactivated"].includes(m.status)],
+  };
+  const list = P.members.filter(tabs[tab][1]);
+  const statusPill = (s) => `<span class="pill ${s === "active" ? "ok" : s === "pending" ? "warn" : "no"}">${s}</span>`;
+  const noAccount = P.employees.filter((e) => !linked.has(e.id) && e.active);
+
+  main.innerHTML = pageHead("Members", "Approve accounts, set role, group and permissions", `<input id="mf" placeholder="Filter…" style="width:220px">`) +
+    `<div class="tabs">${Object.entries(tabs).map(([k, [lbl, fn]]) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}">${lbl} (${P.members.filter(fn).length})</button>`).join("")}</div>
+    <div class="card"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Mailbox</th><th>Employee link</th><th>Role</th><th>Group</th><th>Status</th><th>Extra</th><th></th></tr></thead><tbody id="mt">
+    ${list.map((m) => `<tr data-s="${h((memberName(m, P) + " " + m.email).toLowerCase())}"><td><b>${h(memberName(m, P))}</b></td><td class="muted">${h(m.email)}</td>
+      <td>${m.employee_id ? `<span class="pill ok">${h(P.empById[m.employee_id]?.pc_login || "linked")}</span>` : `<span class="pill warn">Not linked</span>`}</td>
+      <td>${h(ROLE_LABEL[m.role] || "–")}</td><td>${h(L.groupById[m.group_id]?.name || "–")}</td><td>${statusPill(m.status)}</td>
+      <td>${[m.can_edit_tree && "🌳", m.can_edit_employees && "🗂"].filter(Boolean).join(" ")}</td>
+      <td><button class="btn ${m.status === "pending" ? "" : "plain"} sm" data-edit="${m.id}">${m.status === "pending" ? "Review" : "Edit"}</button></td></tr>`).join("") || `<tr><td colspan="8" class="empty">Nobody here</td></tr>`}
+    </tbody></table></div></div>
+    ${noAccount.length ? `<div class="card" style="margin-top:16px"><h3>Employees without a Hive account (${noAccount.length})</h3><p class="muted" style="font-size:13px;margin-top:-6px">They link automatically when they sign up with &lt;PC login&gt;@mailbox366.com.</p>
+      <div class="row">${noAccount.map((e) => `<span class="pill mute" title="${h(e.mailbox || "")}">${h(e.name_en)}</span>`).join("")}</div></div>` : ""}`;
+
+  main.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => (location.hash = "#/members?tab=" + b.dataset.tab)));
+  main.querySelector("#mf").oninput = (e) => main.querySelectorAll("#mt tr[data-s]").forEach((tr) => tr.classList.toggle("hidden", !tr.dataset.s.includes(e.target.value.toLowerCase())));
+  main.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => editMember(P.memById[b.dataset.edit], P, () => render(main, params))));
+}
+
+async function editMember(m, P, done) {
+  const L = state.lists, admin = isAdmin(), dis = admin ? "" : "disabled";
+  const [countries, hist] = await Promise.all([
+    q(db.from("member_countries").select("country_id").eq("member_id", m.id)),
+    q(db.from("member_group_history").select("*").eq("member_id", m.id).order("valid_from", { ascending: false })),
+  ]);
+  const have = new Set(countries.map((c) => c.country_id));
+  const linkedElsewhere = new Set(P.members.filter((x) => x.id !== m.id && x.employee_id).map((x) => x.employee_id));
+  const guess = P.employees.find((e) => e.pc_login === m.email.split("@")[0].toLowerCase().trim());
+  const { el, close } = modal(memberName(m, P), `
+    <p class="muted" style="margin-top:-8px">${h(m.email)} · signed up ${fmtDate(m.created_at.slice(0, 10))}</p>
+    <div class="form-grid">
+      <div class="field"><label>Name</label><input name="full_name" value="${h(m.full_name)}"></div>
+      <div class="field"><label>Linked employee</label><select name="employee_id"><option value="">Not linked</option>
+        ${P.employees.filter((e) => !linkedElsewhere.has(e.id)).map((e) => `<option value="${e.id}" ${e.id === m.employee_id ? "selected" : ""}>${h(e.name_en)} (${h(e.pc_login || "no login")})</option>`).join("")}</select>
+        ${!m.employee_id && guess ? `<small class="gold-t">Suggested: ${h(guess.name_en)}</small>` : ""}</div>
+      <div class="field"><label>Department</label><select name="department_id" ${dis}>${options(L.departments, m.department_id || L.departments[0]?.id, { empty: "–" })}</select></div>
+      <div class="field"><label>Role</label><select name="role" ${dis}><option value="">–</option>${Object.entries(ROLE_LABEL).map(([k, v]) => `<option value="${k}" ${m.role === k ? "selected" : ""}>${v}</option>`).join("")}</select></div>
+      <div class="field"><label>Group</label><select name="group_id" ${dis}>${options(L.groups, m.group_id, { empty: "No group" })}</select></div>
+      <div class="field"><label>Start date</label><input type="date" name="start_date" value="${m.start_date || ""}" ${dis}></div>
+      <div class="field"><label>Probation until</label><input type="date" name="probation_end" value="${m.probation_end || ""}" ${dis}></div>
+    </div>
+    <h3 style="margin:18px 0 8px;font-size:13px" class="muted">Countries</h3>
+    <div class="row">${L.countries.map((c) => `<label class="check" style="min-width:130px"><input type="checkbox" name="cty" value="${c.id}" ${have.has(c.id) ? "checked" : ""} ${dis}>${h(c.name)}</label>`).join("")}</div>
+    <h3 style="margin:18px 0 8px;font-size:13px" class="muted">Extra permissions</h3>
+    <label class="check"><input type="checkbox" name="can_edit_tree" ${m.can_edit_tree ? "checked" : ""} ${dis}> Tree editor: can edit the MENA Tree</label>
+    <label class="check" style="margin-top:6px"><input type="checkbox" name="can_edit_employees" ${m.can_edit_employees ? "checked" : ""} ${dis}> Employee data editor: can edit people's account details and HR data</label>
+    ${hist.length ? `<h3 style="margin:18px 0 8px;font-size:13px" class="muted">Group history</h3>${hist.map((x) => `<div style="font-size:13px">${h(L.groupById[x.group_id]?.name || "–")} · ${fmtDate(x.valid_from.slice(0, 10))} → ${x.valid_to ? fmtDate(x.valid_to.slice(0, 10)) : "now"}</div>`).join("")}` : ""}
+    <div class="msg" id="mm"></div>
+    <div class="spread" style="margin-top:18px">
+      <div class="row">${admin ? (m.status === "pending" ? `<button class="btn" data-st="active">Approve</button><button class="btn danger" data-st="rejected">Reject</button>`
+        : m.status === "active" ? `<button class="btn danger" data-st="deactivated">Deactivate</button>` : `<button class="btn ghost" data-st="active">Reactivate</button>`) : ""}</div>
+      <button class="btn ${m.status === "pending" ? "plain" : ""}" data-st="">Save</button></div>`);
+
+  el.querySelectorAll("[data-st]").forEach((b) => (b.onclick = () => withBusy(b, async () => {
+    const f = (n) => el.querySelector(`[name=${n}]`);
+    const upd = { full_name: f("full_name").value.trim(), employee_id: +f("employee_id").value || null };
+    if (admin) Object.assign(upd, {
+      department_id: +f("department_id").value || null, role: f("role").value || null, group_id: +f("group_id").value || null,
+      start_date: f("start_date").value || null, probation_end: f("probation_end").value || null,
+      can_edit_tree: f("can_edit_tree").checked, can_edit_employees: f("can_edit_employees").checked,
+    });
+    if (b.dataset.st) upd.status = b.dataset.st;
+    const msg = el.querySelector("#mm");
+    if (upd.status === "active" && (!upd.role || !upd.department_id)) { msg.className = "msg error"; msg.textContent = "Choose a department and role before approving."; return; }
+    const { error } = await db.from("members").update(upd).eq("id", m.id);
+    if (error) { msg.className = "msg error"; msg.textContent = errText(error); return; }
+    if (admin) {
+      const want = [...el.querySelectorAll("[name=cty]:checked")].map((c) => +c.value);
+      const del = [...have].filter((c) => !want.includes(c)), add = want.filter((c) => !have.has(c));
+      if (del.length) await db.from("member_countries").delete().eq("member_id", m.id).in("country_id", del);
+      if (add.length) await db.from("member_countries").insert(add.map((c) => ({ member_id: m.id, country_id: c })));
+    }
+    toast(upd.status === "active" && m.status !== "active" ? "Approved ✓" : "Saved");
+    close(); done();
+  })));
+}

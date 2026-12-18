@@ -419,7 +419,6 @@
       recovering = false;
       form.reset();
       await renderSignedIn();
-      show($("profile"), "Password changed. You're signed in.", "ok");
     });
   });
 
@@ -468,22 +467,6 @@
     show(form, "A new email is on its way.", "ok");
   });
 
-  // Edit name
-  $("profile").addEventListener("submit", e => {
-    e.preventDefault();
-    const form = e.target;
-    const name = $("pr-name").value.trim();
-    if (!name) return show(form, "Please enter your name.", "error");
-
-    busy(form, async () => {
-      const { data: { user } } = await db.auth.getUser();
-      const { error } = await db.from("profiles").update({ full_name: name }).eq("id", user.id);
-      if (error) return show(form, "Couldn't save your name: " + error.message, "error");
-      $("w-name").textContent = name;
-      show(form, "Saved!", "ok");
-    });
-  });
-
   $("signout").addEventListener("click", async () => {
     await db.auth.signOut();
     showView("signin");
@@ -492,13 +475,8 @@
   async function renderSignedIn() {
     const { data: { user } } = await db.auth.getUser();
     if (!user) return showView("signin");
-    const { data: profile } = await db.from("profiles")
-      .select("full_name, email").eq("id", user.id).maybeSingle();
-    const name = (profile && profile.full_name) || (user.user_metadata && user.user_metadata.full_name) || "busy bee";
-    $("w-name").textContent = name;
-    $("w-email").textContent = user.email;
-    $("pr-name").value = name;
-    showView("welcome");
+    // Signed in: open The Hive app (it shows "Waiting for approval" until an admin approves)
+    location.replace("app.html");
   }
 
   if (db) {
