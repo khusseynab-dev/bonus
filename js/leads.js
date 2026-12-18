@@ -54,3 +54,13 @@ export function oldNotes(r) {
   return parts.map(([t, v]) => `<h3 style="margin:14px 0 6px;font-size:13px" class="muted">${t} <span class="pill mute">earlier format</span></h3><div style="white-space:pre-wrap;line-height:1.55">${h(v)}</div>`).join("");
 }
 export const commentBlock = (r) => `<h3 style="margin:14px 0 6px;font-size:13px" class="muted">Comment</h3><div style="white-space:pre-wrap;line-height:1.55">${h(r?.comment || "–")}</div>`;
+
+// Only sales managers and group leads fill lead counts; heads, team leads etc. keep the text report.
+export const isSalesRole = (role) => ["employee", "group_lead"].includes(role);
+const textBlock = (t, v) => `<h3 style="margin:14px 0 6px;font-size:13px" class="muted">${t}</h3><div style="white-space:pre-wrap;line-height:1.55">${h(v || "–")}</div>`;
+export const textReport = (r) => textBlock("What I did", r?.did_today) + textBlock("Problems faced", r?.problems_faced) + textBlock("Problems solved", r?.problems_solved);
+// Pop-up body for any report, by the writer's role
+export function reportBody(r, role) {
+  if (!isSalesRole(role) && !hasLeads(r) && !(r?.comment || "").trim()) return textReport(r);
+  return `<h3 style="margin:4px 0 6px;font-size:13px" class="muted">Leads</h3>` + leadsView(r) + commentBlock(r) + oldNotes(r);
+}

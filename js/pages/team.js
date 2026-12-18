@@ -1,4 +1,4 @@
-import { LEAD_ROWS, LEAD_FIELDS, sumLeads, leadTotal, pct, leadsView, oldNotes, commentBlock } from "../leads.js";
+import { LEAD_ROWS, LEAD_FIELDS, sumLeads, leadTotal, pct, reportBody } from "../leads.js";
 import { db, state, h, q, fetchAll, exportExcel, today, addDays, monthStart, fmtDate, fmtUsd, pageHead, loadPeople, loadOnboardings, onbView, memberName, seesAll, isAdmin, modal } from "../core.js";
 
 export async function render(main, params) {
@@ -72,7 +72,7 @@ export async function render(main, params) {
     const r = reports.find((x) => x.id === +b.dataset.r), x = P.memById[r.member_id];
     const block = (t, v) => `<h3 style="margin:14px 0 6px;font-size:13px" class="muted">${t}</h3><div style="white-space:pre-wrap;line-height:1.55">${h(v || "–")}</div>`;
     const theirs = view.filter((y) => y.o.report_id === r.id);
-    modal(`${memberName(x, P)} · ${fmtDate(r.report_date)}`, `<h3 style="margin:4px 0 6px;font-size:13px" class="muted">Leads</h3>` + leadsView(r) + commentBlock(r) + oldNotes(r) +
+    modal(`${memberName(x, P)} · ${fmtDate(r.report_date)}`, reportBody(r, x?.role) +
       `<h3 style="margin:14px 0 6px;font-size:13px" class="muted">Onboardings (${theirs.length})</h3>${theirs.map(({ o, v }) => `<div>${h(o.player_id)} · ${h(v.country)} · ${h(v.source)} · ${fmtUsd(o.fd_usd)}</div>`).join("") || "–"}` +
       (isAdmin() ? `<div class="row" style="margin-top:16px"><a class="btn sm" href="#/report?member=${r.member_id}&date=${r.report_date}" onclick="document.querySelector('.modal-bg').remove()">Edit (admin)</a></div>` : ""));
   }));
