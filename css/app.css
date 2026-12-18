@@ -224,3 +224,10 @@ html[data-theme=light] .deco-cluster{opacity:.35}
 html[data-theme=light] .deco-cluster polygon{fill:#fffaf0}
 html[data-theme=light] .deco-stripes{opacity:.35}
 html[data-theme=light] .side{background:linear-gradient(to top,rgba(245,179,1,.14),transparent 45%),rgba(255,255,255,.94)}
+/* inline delete confirmation in record tables */
+.onb-tbl tr.del-ask td{background:rgba(229,72,77,.10)}
+.onb-tbl tr.del-ask td:last-child{position:relative}
+.onb-tbl .del-pop{position:absolute;right:calc(100% + 4px);top:50%;transform:translateY(-50%);z-index:5;display:flex;align-items:center;gap:6px;white-space:nowrap;padding:8px 10px;border-radius:12px;background:#1c1414;border:1px solid rgba(229,72,77,.55);box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.onb-tbl .del-q{color:#ff8a8f;font-weight:600;font-size:12.5px;margin-right:2px}
+html[data-theme=light] .onb-tbl .del-pop{background:#fff5f5}
+html[data-theme=light] .onb-tbl .del-q{color:#c62828}

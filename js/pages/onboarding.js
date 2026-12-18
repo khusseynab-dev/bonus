@@ -33,17 +33,27 @@ document.addEventListener("input", (e) => {
   const t = TABLES.get(e.target.closest(".onb-tbl").dataset.tid); if (!t) return;
   t.q = e.target.value; t.page = 0; redraw(e.target);
 });
-// Admin: delete one record (asks first)
+// Admin: delete one record. The ✕ turns into "Delete? Yes / No" right in the row.
 document.addEventListener("click", async (e) => {
-  const b = e.target.closest?.(".onb-tbl [data-delonb]"); if (!b) return;
+  const x = e.target.closest?.(".onb-tbl [data-delonb]");
+  if (x && x.closest("tr").classList.contains("del-ask")) { x.closest("tr").querySelector(".del-no").click(); return; }
+  if (x) {
+    document.querySelectorAll(".onb-tbl tr.del-ask").forEach((tr) => tr.querySelector(".del-no")?.click());
+    const td = x.parentElement, tr = td.parentElement;
+    td.dataset.orig = td.innerHTML; tr.classList.add("del-ask");
+    td.innerHTML = td.dataset.orig + `<div class="del-pop"><span class="del-q">Delete this record?</span><button class="btn danger sm del-yes" data-delyes="${x.dataset.delonb}">Yes, delete</button><button class="btn ghost sm del-no">No</button></div>`;
+    return;
+  }
+  const no = e.target.closest?.(".onb-tbl .del-no");
+  if (no) { const td = no.closest("td"); td.parentElement.classList.remove("del-ask"); td.innerHTML = td.dataset.orig; return; }
+  const b = e.target.closest?.(".onb-tbl [data-delyes]"); if (!b) return;
   const box = b.closest(".onb-tbl"), t = TABLES.get(box.dataset.tid); if (!t) return;
-  const id = +b.dataset.delonb, r = t.rows.find((x) => x.o.id === id); if (!r) return;
-  if (!confirm(`Delete Player ID ${r.o.player_id} (${r.v.who}, ${fmtDate(r.o.fd_date)})?\nThis cannot be undone.`)) return;
-  b.disabled = true;
+  const id = +b.dataset.delyes, r = t.rows.find((x) => x.o.id === id); if (!r) return;
+  b.disabled = true; b.textContent = "…";
   const { error } = await db.from("onboardings").delete().eq("id", id);
-  if (error) { b.disabled = false; toast(errText(error)); return; }
+  if (error) { b.disabled = false; b.textContent = "Yes"; toast(errText(error)); return; }
   t.rows = t.rows.filter((x) => x.o.id !== id); redraw(box.querySelector(".onb-body"));
-  toast(`Deleted ${r.o.player_id}`);
+  toast(`Deleted ${r.o.player_id} (${r.v.who}, ${fmtDate(r.o.fd_date)})`);
 });
 document.addEventListener("click", (e) => {
   const b = e.target.closest?.(".onb-tbl [data-pg]"); if (!b || b.disabled) return;
