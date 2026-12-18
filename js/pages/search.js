@@ -26,7 +26,7 @@ export async function render(main, params) {
     // who entered: created_by → member
     const entered = (o) => { const m = P.memById[o.created_by]; return m ? memberName(m, P) : o.is_historical ? "Imported from old sheet" : "–"; };
     out.innerHTML = (byTg ? `<div class="card" style="margin-bottom:16px"><h3>Work Telegram (${tgHits.length})</h3>${byTg}</div>` : "") +
-      `<div class="card"><h3>Onboardings (${hits.length})</h3>${onbTable(hits, P, { limit: 200 })}
+      `<div class="card"><h3>Onboardings (${hits.length})</h3>${onbTable(hits, P)}
       ${hits.length && hits.length <= 20 ? `<h3 style="margin-top:18px">Who entered them</h3><div class="team-list">${hits.map(({ o }) => `<div class="muted" style="font-size:13px"><b class="gold-t">${h(o.player_id)}</b> · ${h(entered(o))} · ${h(fmtDate((o.created_at || "").slice(0, 10)))}</div>`).join("")}</div>` : ""}</div>`;
   };
   main.querySelector("#go").onclick = run;

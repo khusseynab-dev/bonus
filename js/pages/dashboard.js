@@ -72,7 +72,7 @@ export async function render(main, params) {
         </tbody></table></div></div>
         <div class="card"><h3>By FD method</h3>${hbars(groupCount(f, (r) => r.v.method), { limit: 12 })}</div>
       </div>
-      <div class="card"><h3>Records (${f.length})</h3>${onbTable(f, P, { limit: 200 })}</div>`;
+      <div class="card"><h3>Records (${f.length})</h3>${onbTable(f, P)}</div>`;
   };
   main.querySelectorAll(".filters input,.filters select").forEach((el) => el.addEventListener("change", draw));
   main.querySelectorAll("#scope [data-s]").forEach((b) => (b.onclick = () => {

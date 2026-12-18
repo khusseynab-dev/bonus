@@ -1,8 +1,8 @@
-import { state, h, today, addDays, fmtDate, fmtUsd, isUnverified, pageHead, loadPeople, loadOnboardings, onbView, exportExcel, options } from "../core.js";
+import { db, state, h, toast, errText, isAdmin, today, addDays, fmtDate, fmtUsd, isUnverified, pageHead, loadPeople, loadOnboardings, onbView, exportExcel, options } from "../core.js";
 
 // Records table with its own search box and pages, so every record can be reached (not only the first page).
 const TABLES = new Map(); let tableSeq = 0;
-export function onbTable(rows, P, { who = true, limit = 200 } = {}) {
+export function onbTable(rows, P, { who = true, limit = 50 } = {}) {
   if (!rows.length) return `<div class="empty">No onboardings found</div>`;
   const id = "t" + ++tableSeq;
   TABLES.set(id, { rows, P, who, size: limit, q: "", page: 0 });
@@ -17,14 +17,14 @@ function onbBody(id) {
   const list = q ? t.rows.filter(({ o, v }) => [o.player_id, o.contact, v.who, v.country, v.source, v.method, o.amount].some((x) => String(x || "").toLowerCase().replace(/^@/, "").includes(q))) : t.rows;
   if (!list.length) return `<div class="empty">Nothing matches “${h(t.q)}”</div>`;
   const pages = Math.ceil(list.length / t.size); t.page = Math.min(t.page, pages - 1);
-  const from = t.page * t.size, shown = list.slice(from, from + t.size), who = t.who;
+  const from = t.page * t.size, shown = list.slice(from, from + t.size), who = t.who, del = isAdmin();
   const pager = pages > 1 ? `<div class="spread" style="margin-top:10px"><span class="muted" style="font-size:12.5px">Showing ${from + 1}–${from + shown.length} of ${list.length}</span>
     <div class="row"><button class="btn plain sm" data-pg="0" ${t.page ? "" : "disabled"}>« First</button><button class="btn plain sm" data-pg="${t.page - 1}" ${t.page ? "" : "disabled"}>‹ Previous</button>
     <span class="muted" style="font-size:13px;align-self:center">Page ${t.page + 1} of ${pages}</span>
     <button class="btn plain sm" data-pg="${t.page + 1}" ${t.page < pages - 1 ? "" : "disabled"}>Next ›</button><button class="btn plain sm" data-pg="${pages - 1}" ${t.page < pages - 1 ? "" : "disabled"}>Last »</button></div></div>` : "";
-  return `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Player ID</th>${who ? "<th>Brought by</th>" : ""}<th>Country</th><th>Project</th><th>Source</th><th>Method</th><th>Amount</th><th class="n">FD USD</th><th>Contact</th></tr></thead><tbody>
+  return `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Player ID</th>${who ? "<th>Brought by</th>" : ""}<th>Country</th><th>Project</th><th>Source</th><th>Method</th><th>Amount</th><th class="n">FD USD</th><th>Contact</th>${del ? "<th></th>" : ""}</tr></thead><tbody>
     ${shown.map(({ o, v }) => `<tr><td style="white-space:nowrap">${h(fmtDate(o.fd_date))}</td><td><b>${h(o.player_id)}</b>${o.is_historical ? (isUnverified(o.fd_date) ? ` <span class="pill mute" title="From the hand-copied Информация file">historical – not verified</span>` : ` <span class="pill mute" title="Imported from the lead logs / Agents Statues">sheet</span>`) : ""}</td>
-      ${who ? `<td>${h(v.who)}</td>` : ""}<td>${h(v.country)}</td><td>${h(v.project)}</td><td>${h(v.source)}</td><td>${h(v.method)}</td><td>${h(o.amount || "")}</td><td class="n">${fmtUsd(o.fd_usd)}</td><td>${h(o.contact || "")}</td></tr>`).join("")}
+      ${who ? `<td>${h(v.who)}</td>` : ""}<td>${h(v.country)}</td><td>${h(v.project)}</td><td>${h(v.source)}</td><td>${h(v.method)}</td><td>${h(o.amount || "")}</td><td class="n">${fmtUsd(o.fd_usd)}</td><td>${h(o.contact || "")}</td>${del ? `<td><button class="btn danger sm" data-delonb="${o.id}" title="Delete this record">✕</button></td>` : ""}</tr>`).join("")}
   </tbody></table></div>${pager}`;
 }
 const redraw = (el) => { const box = el.closest(".onb-tbl"); box.querySelector(".onb-body").innerHTML = onbBody(box.dataset.tid); };
@@ -32,6 +32,18 @@ document.addEventListener("input", (e) => {
   if (!e.target.matches?.(".onb-q")) return;
   const t = TABLES.get(e.target.closest(".onb-tbl").dataset.tid); if (!t) return;
   t.q = e.target.value; t.page = 0; redraw(e.target);
+});
+// Admin: delete one record (asks first)
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest?.(".onb-tbl [data-delonb]"); if (!b) return;
+  const box = b.closest(".onb-tbl"), t = TABLES.get(box.dataset.tid); if (!t) return;
+  const id = +b.dataset.delonb, r = t.rows.find((x) => x.o.id === id); if (!r) return;
+  if (!confirm(`Delete Player ID ${r.o.player_id} (${r.v.who}, ${fmtDate(r.o.fd_date)})?\nThis cannot be undone.`)) return;
+  b.disabled = true;
+  const { error } = await db.from("onboardings").delete().eq("id", id);
+  if (error) { b.disabled = false; toast(errText(error)); return; }
+  t.rows = t.rows.filter((x) => x.o.id !== id); redraw(box.querySelector(".onb-body"));
+  toast(`Deleted ${r.o.player_id}`);
 });
 document.addEventListener("click", (e) => {
   const b = e.target.closest?.(".onb-tbl [data-pg]"); if (!b || b.disabled) return;
