@@ -1,6 +1,6 @@
-# bonus · The Hive 🐝
+# bonus · The Hive
 
-A bee-themed page where employees create an account. **Only email addresses ending in `@mailbox366.com` are allowed.**
+A dark and gold, hexagon-styled page where employees create an account. **Only email addresses ending in `@mailbox366.com` are allowed.**
 
 Accounts are stored securely in [Supabase](https://supabase.com) (free plan is enough):
 
@@ -17,7 +17,7 @@ Accounts are stored securely in [Supabase](https://supabase.com) (free plan is e
 | `index.html` | The page: create account, sign in, forgot password, edit name, sign out |
 | `config.js` | Where you paste your Supabase project URL and public key |
 | `supabase/setup.sql` | Database rules: email-domain lock, profiles table, security |
-| `supabase/email-templates/` | Bee-themed emails that contain the confirmation code |
+| `supabase/email-templates/` | Emails that contain the confirmation code |
 
 ## Setup (about 10 minutes)
 
@@ -44,7 +44,7 @@ The `{{ .Token }}` in those templates is where Supabase puts the code. Code leng
 
 ### 5. Tell Supabase where your page lives
 In **Authentication → URL Configuration**:
-- **Site URL:** the address of your page, e.g. `https://khusseynab-dev.github.io/bonus/`
+- **Site URL:** the address of your page, `https://bonus-hive.netlify.app`
 - **Redirect URLs:** add the same address. While testing on your computer, also add e.g. `http://localhost:8000/**`
 
 ### 6. Connect the page
