@@ -60,6 +60,16 @@ function waitPage(status, email) {
   $("#out2").onclick = signOut;
 }
 
+// Light / dark mode, remembered in this browser
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem("hive-theme", t);
+  const b = document.getElementById("themeBtn");
+  if (b) { b.textContent = t === "light" ? "🌙" : "☀"; b.title = t === "light" ? "Dark mode" : "Light mode"; }
+}
+setTheme(document.documentElement.dataset.theme || "dark");
+document.getElementById("themeBtn")?.addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light"));
+
 async function signOut() {
   await db.auth.signOut();
   location.href = "index.html";

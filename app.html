@@ -6,6 +6,7 @@
   <title>The Hive</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='96,50 73,90 27,90 4,50 27,10 73,10' fill='%23f5b301'/></svg>" />
   <link rel="stylesheet" href="css/app.css" />
+  <script>document.documentElement.dataset.theme = localStorage.getItem("hive-theme") || "dark";</script>
 </head>
 <body>
   <svg class="deco deco-grid" viewBox="0 0 420 420" aria-hidden="true">
@@ -32,6 +33,7 @@
     <div class="me">
       <div class="av" id="meAv">?</div>
       <div class="who"><b id="meName"></b><small id="meRole"></small></div>
+      <button class="icon-btn theme-btn" id="themeBtn" title="Light / dark mode" aria-label="Switch light or dark mode">☀</button>
       <button class="icon-btn" id="signOut" title="Sign out" aria-label="Sign out">
         <svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/></svg>
       </button>

@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>The Hive · Employee Accounts</title>
+<script>document.documentElement.dataset.theme = localStorage.getItem("hive-theme") || "dark";</script>
 <style>
   :root {
     --bg: #0f0f0f;
@@ -115,6 +116,14 @@
   .muted strong { color: var(--text); }
   footer { text-align: center; font-size: 11.5px; letter-spacing: .5px; color: #6d6d6d; padding: 0 20px 22px; }
   footer span { color: var(--gold); }
+  /* light theme: same choice as inside the app (☀/🌙 in the sidebar) */
+  html[data-theme=light] { --bg:#f4f2ec; --panel:rgba(255,255,255,.94); --line:#e2ddd0; --text:#1d1b16; --muted:#6b6457; --error:#c8382b; --ok:#2e8b4a; color-scheme:light; }
+  html[data-theme=light] body { background: radial-gradient(1200px 600px at 80% -10%, #fffaf0 0%, transparent 60%), var(--bg); }
+  html[data-theme=light] .tabs, html[data-theme=light] input { background:#fff; }
+  html[data-theme=light] label { color:#5a5447; }
+  html[data-theme=light] input::placeholder { color:#a59e8f; }
+  html[data-theme=light] footer { color:#8a8374; }
+  html[data-theme=light] svg[aria-hidden] { opacity:.35; }
 </style>
 </head>
 <body>

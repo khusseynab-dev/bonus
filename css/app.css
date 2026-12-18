@@ -168,3 +168,36 @@ td .btn{white-space:nowrap}
 .dmy-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;font-size:15px;filter:grayscale(1) brightness(1.6)}
 .top .dmy-wrap{display:inline-block;width:160px}
 .pc .tg{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top}
+/* ---------- light theme (toggle ☀/🌙 in the sidebar; choice saved per browser) ---------- */
+html[data-theme=light]{--bg:#f4f2ec;--panel:#ffffff;--panel2:#faf8f3;--line:#e2ddd0;--text:#1d1b16;--muted:#6b6457;--gold:#e0a200;--gold-hi:#f5b301;--gold-lo:#b77f00;--gold-text:#946400;--error:#c8382b;--ok:#2e8b4a;--warn:#b86e00;color-scheme:light}
+html[data-theme=light] body{background:radial-gradient(1200px 600px at 85% -10%,#fffaf0 0%,transparent 60%),var(--bg)}
+html[data-theme=light] .side{background:rgba(255,255,255,.94)}
+html[data-theme=light] .nav a{color:#4a4539}
+html[data-theme=light] .nav a:hover{background:#f3efe4}
+html[data-theme=light] .nav a.on,html[data-theme=light] .pill.gold,html[data-theme=light] .btn.ghost,html[data-theme=light] .gold-t,
+html[data-theme=light] .burger,html[data-theme=light] .pc.team b,html[data-theme=light] .pc em,html[data-theme=light] .pc .toggle,html[data-theme=light] .brand b span{color:var(--gold-text)}
+html[data-theme=light] .nav .sep{color:#9a9384}
+html[data-theme=light] .card h3{color:#3b372e}
+html[data-theme=light] .bar,html[data-theme=light] .hbar .t{background:#ece7da}
+html[data-theme=light] .pill.mute{background:#f1eee6}
+html[data-theme=light] td{border-bottom-color:#eeeae0}
+html[data-theme=light] tr:hover td{background:#faf7ef}
+html[data-theme=light] label{color:#5a5447}
+html[data-theme=light] input,html[data-theme=light] select,html[data-theme=light] textarea{background:#fff}
+html[data-theme=light] input[readonly]{color:#5a5447;background:#f5f2ea}
+html[data-theme=light] .tg{background:#eef5fd;border-color:#cfe0f3;color:#1f6fbf}
+html[data-theme=light] .burger,html[data-theme=light] .pc .toggle{background:#fff}
+html[data-theme=light] .btn.plain,html[data-theme=light] .tabs button,html[data-theme=light] .stat{background:#fff}
+html[data-theme=light] .tabs button.on{color:#111}
+html[data-theme=light] .toast,html[data-theme=light] .modal{background:#fff;box-shadow:0 20px 50px rgba(0,0,0,.15)}
+html[data-theme=light] .modal-bg{background:rgba(30,25,15,.35)}
+html[data-theme=light] .chart .val{fill:#1d1b16}
+html[data-theme=light] .chart text{fill:#6b6457}
+html[data-theme=light] .chart line{stroke:var(--line)}
+html[data-theme=light] .tree-viewport{background:rgba(255,255,255,.85)}
+html[data-theme=light] .pc{background:#fff;border-color:#e2ddd0}
+html[data-theme=light] .pc.lead{background:linear-gradient(180deg,#fff7e0,#fff)}
+html[data-theme=light] .pc.team{background:#fffdf7}
+html[data-theme=light] .tree li::before,html[data-theme=light] .tree li::after,html[data-theme=light] .tree ul ul::before{border-color:rgba(183,127,0,.45)}
+html[data-theme=light] .deco{opacity:.25}
+.theme-btn{font-size:15px;line-height:1}
