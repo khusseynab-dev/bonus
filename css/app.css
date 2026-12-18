@@ -201,3 +201,26 @@ html[data-theme=light] .pc.team{background:#fffdf7}
 html[data-theme=light] .tree li::before,html[data-theme=light] .tree li::after,html[data-theme=light] .tree ul ul::before{border-color:rgba(183,127,0,.45)}
 html[data-theme=light] .deco{opacity:.25}
 .theme-btn{font-size:15px;line-height:1}
+
+/* ---------- hive backdrop: gold glow, honeycomb, hex cluster, gold stripes ---------- */
+body{background:
+  radial-gradient(900px 700px at -8% 108%,rgba(245,179,1,.26) 0%,rgba(245,179,1,.08) 38%,transparent 66%),
+  radial-gradient(700px 420px at 100% -12%,rgba(245,179,1,.10) 0%,transparent 60%),
+  linear-gradient(160deg,#141414 0%,#0d0d0d 55%,#120f07 100%)}
+.deco-honey{inset:0;opacity:1;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='146'%3E%3Cpath d='M42 97L0 73V24L42 0l42 24v49L42 97v49M42 0' fill='none' stroke='%23f5b301' stroke-opacity='.10' stroke-width='1.2'/%3E%3C/svg%3E");
+  background-size:84px 146px;-webkit-mask-image:radial-gradient(70% 80% at 0% 100%,#000 0%,transparent 70%),radial-gradient(50% 60% at 100% 0%,#000 0%,transparent 70%);mask-image:radial-gradient(70% 80% at 0% 100%,#000 0%,transparent 70%),radial-gradient(50% 60% at 100% 0%,#000 0%,transparent 70%)}
+.deco-cluster{left:200px;bottom:-40px;width:520px;opacity:.9}
+.deco-cluster polygon{fill:url(#hexFill);stroke:rgba(245,179,1,.45)}
+.deco-cluster polygon.h0{fill:none;stroke:rgba(245,179,1,.22)}
+.deco-cluster polygon.h2{fill:url(#hexFill);stroke:url(#hexGold);stroke-width:2.2}
+.deco-stripes{top:0;right:18%;width:46px;height:52vh;opacity:.55;background:linear-gradient(90deg,#f5b301 0 15px,transparent 15px 28px,#f5b301 28px 46px);
+  -webkit-mask-image:linear-gradient(to bottom,#000 20%,transparent);mask-image:linear-gradient(to bottom,#000 20%,transparent)}
+.side{background:linear-gradient(to top,rgba(245,179,1,.12),transparent 45%),rgba(12,12,12,.92)}
+.card{backdrop-filter:blur(3px)}
+@media (max-width:900px){.deco-cluster{left:-80px;width:380px}.deco-stripes{right:12px;width:34px;background:linear-gradient(90deg,#f5b301 0 11px,transparent 11px 21px,#f5b301 21px 34px)}}
+html[data-theme=light] body{background:radial-gradient(900px 700px at -8% 108%,rgba(245,179,1,.22) 0%,rgba(245,179,1,.06) 40%,transparent 66%),radial-gradient(700px 420px at 100% -12%,rgba(245,179,1,.12) 0%,transparent 60%),var(--bg)}
+html[data-theme=light] .deco-honey{opacity:.8}
+html[data-theme=light] .deco-cluster{opacity:.35}
+html[data-theme=light] .deco-cluster polygon{fill:#fffaf0}
+html[data-theme=light] .deco-stripes{opacity:.35}
+html[data-theme=light] .side{background:linear-gradient(to top,rgba(245,179,1,.14),transparent 45%),rgba(255,255,255,.94)}
