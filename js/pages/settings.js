@@ -11,7 +11,7 @@ const T = () => {
     groups: { label: "Groups", order: "name", cols: [["name", "Group"], ["department_id", "Department", "select", L.departments], ["region_id", "Region (sets minimum)", "select", L.regions], ["lead_member_id", "Group lead", "select", null], ["active", "Active", "bool"]] },
     departments: { label: "Departments", order: "name", cols: [["name", "Department"], ["has_tree", "Sees MENA Tree", "bool"], ["tree_root_id", "Tree starts at (for employees and group leads)", "select", null]],
       note: "Employees and group leads only see the tree from this box down. Team leads, reporters, heads and admin see the whole tree." },
-    scope_names: { label: "Sales scope", key: "name", order: "name", cols: [["name", "Manager name (as shown in the Hive)"], ["in_sales", "Sales team", "bool"], ["sales_until", "Sales team until (dd/mm/yyyy, optional)", "date"], ["note", "Note"]],
+    scope_names: { label: "Sales scope", key: "name", order: "name", cols: [["name", "Manager name (as shown in Hive)"], ["in_sales", "Sales team", "bool"], ["sales_until", "Sales team until (dd/mm/yyyy, optional)", "date"], ["note", "Note"]],
       note: "Dashboard switch “Sales team only / Whole department”. Ticked = counts in Sales team only (up to the end date, if set). Unticked = Whole department only. Names not listed count as Sales only if linked to an employee." },
     history_aliases: { label: "Old-data names", key: "alias", order: "alias", cols: [["alias", "Name in old sheet"], ["employee_id", "Employee", "select", null]], note: "Links the SM names in imported old data to employees, so each person sees the first deposits they brought." },
   };

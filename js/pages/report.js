@@ -87,7 +87,7 @@ export async function render(main, params) {
       if (!p && !contact.value.trim()) return;
       const { data } = await db.rpc("check_onboarding", { p_player_id: p, p_contact: contact.value.trim() });
       if (!data) return;
-      if (data.player_exists && !tr.dataset.id) pm.textContent = "Already in The Hive";
+      if (data.player_exists && !tr.dataset.id) pm.textContent = "Already in Hive";
       if (data.contact_other_player) cm.textContent = `Same contact has Player ID ${data.contact_other_player.player_id} (${data.contact_other_player.by || "?"}, ${data.contact_other_player.fd_date})`;
     };
     pid.addEventListener("change", check); contact.addEventListener("change", check);

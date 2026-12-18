@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>The Hive · Employee Accounts</title>
+<title>Hive · Employee Accounts</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='93,53 71.5,90.2 28.5,90.2 7,53 28.5,15.8 71.5,15.8' fill='%237a4d00'/><polygon points='93,45 71.5,82.2 28.5,82.2 7,45 28.5,7.8 71.5,7.8' fill='%23f5b301'/><g fill='%23111'><circle cx='38' cy='34' r='6.5'/><circle cx='62' cy='34' r='6.5'/><circle cx='50' cy='45' r='6.5'/><circle cx='38' cy='56' r='6.5'/><circle cx='62' cy='56' r='6.5'/></g></svg>" />
 <script>document.documentElement.dataset.theme = localStorage.getItem("hive-theme") || "dark";</script>
 <style>
@@ -177,7 +177,7 @@
   <path d="M33.0,15.6 L67.0,15.6 L84.0,45.0 L16.0,45.0 Z" fill="#fff" opacity=".16"/>
   <circle cx="38" cy="35.3" r="6" fill="#fff0b8" opacity=".55"/><circle cx="38" cy="34" r="6" fill="url(#lg3-dot)"/><circle cx="62" cy="35.3" r="6" fill="#fff0b8" opacity=".55"/><circle cx="62" cy="34" r="6" fill="url(#lg3-dot)"/><circle cx="50" cy="46.3" r="6" fill="#fff0b8" opacity=".55"/><circle cx="50" cy="45" r="6" fill="url(#lg3-dot)"/><circle cx="38" cy="57.3" r="6" fill="#fff0b8" opacity=".55"/><circle cx="38" cy="56" r="6" fill="url(#lg3-dot)"/><circle cx="62" cy="57.3" r="6" fill="#fff0b8" opacity=".55"/><circle cx="62" cy="56" r="6" fill="url(#lg3-dot)"/>
 </svg>
-      <h1>The <span>Hive</span></h1>
+      <h1>Hi<span>ve</span></h1>
       <p class="sub">Employee accounts, for <strong>@mailbox366.com</strong> only</p>
     </header>
 
@@ -279,7 +279,7 @@
       <button class="submit" id="signout" type="button">Sign out</button>
     </section>
 
-    <footer>THE HIVE <span>·</span> MAILBOX366.COM</footer>
+    <footer>HIVE <span>·</span> MAILBOX366.COM</footer>
   </main>
 
 <script src="config.js"></script>
@@ -490,7 +490,7 @@
   async function renderSignedIn() {
     const { data: { user } } = await db.auth.getUser();
     if (!user) return showView("signin");
-    // Signed in: open The Hive app (it shows "Waiting for approval" until an admin approves)
+    // Signed in: open the Hive app (it shows "Waiting for approval" until an admin approves)
     location.replace("app.html");
   }
 

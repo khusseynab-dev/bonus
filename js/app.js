@@ -40,9 +40,9 @@ function logo(cls = "logo") {
 
 function waitPage(status, email) {
   const txt = {
-    pending: ["Waiting for approval", "Your email is confirmed. An admin needs to approve your account before you can see The Hive. You'll get access as soon as they do. Refresh this page later."],
+    pending: ["Waiting for approval", "Your email is confirmed. An admin needs to approve your account before you can see Hive. You'll get access as soon as they do. Refresh this page later."],
     rejected: ["Access not approved", "An admin did not approve this account. If you think this is a mistake, contact your team lead."],
-    deactivated: ["Account deactivated", "This account no longer has access to The Hive. Contact an admin if you need it back."],
+    deactivated: ["Account deactivated", "This account no longer has access to Hive. Contact an admin if you need it back."],
     missing: ["Setting up your account", "We couldn't find your Hive membership yet. Refresh in a moment. If this stays, contact an admin."],
   }[status] || ["Waiting for approval", ""];
   $("#side").classList.add("hidden");

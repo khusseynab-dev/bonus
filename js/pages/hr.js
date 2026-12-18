@@ -37,7 +37,7 @@ async function open(id, done) {
     ${id ? `<h3 class="muted" style="font-size:13px;margin:18px 0 8px">Work Telegram</h3><div id="tgBox2"></div>` : ""}
     <h3 class="muted" style="font-size:13px;margin:18px 0 8px">HR data (restricted) 🔒</h3>
     <div class="form-grid">${HR.map((f) => fld(hr, f)).join("")}</div>
-    <p class="muted" style="font-size:12px;margin-top:10px">Passwords are never stored in The Hive.</p>
+    <p class="muted" style="font-size:12px;margin-top:10px">Passwords are never stored in Hive.</p>
     <div class="msg" id="em"></div>
     ${edit ? `<div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="es">Save</button></div>` : ""}`);
   if (id) tgEditor(el.querySelector("#tgBox2"), id, { canEdit: edit });
