@@ -1,4 +1,4 @@
-import { state, h, today, fmtNum, fmtUsd, pageHead, loadPeople, loadOnboardings, onbView, memberName, groupCount, barChart, stackedChart, hbars, exportExcel, monthKey, monthLabel, seesAll, isGroupLead, options } from "../core.js";
+import { state, h, today, fmtNum, fmtUsd, pageHead, loadPeople, loadOnboardings, onbView, memberName, groupCount, barChart, stackedChart, hbars, exportExcel, monthKey, monthLabel, VERIFIED_FROM, seesAll, isGroupLead, options } from "../core.js";
 import { onbTable, onbExportRows } from "./onboarding.js";
 
 export async function render(main, params) {
@@ -53,9 +53,9 @@ export async function render(main, params) {
         <div class="card kpi"><div class="lbl">This month</div><div class="val">${cur}</div><div class="sub">${prevKey ? `${monthLabel(prevKey)}: ${prev}` : ""}</div></div>
         <div class="card kpi"><div class="lbl">Sales managers</div><div class="val">${ranking.length}</div><div class="sub">${f.length && ranking.length ? "avg " + fmtNum(f.length / ranking.length, 1) + " each" : ""}</div></div>
       </div>
-      <div class="card" style="margin-bottom:16px"><h3>Onboardings by month and region</h3>${stackedChart(months.map(monthLabel), byMonthRegion)}</div>
+      <div class="card" style="margin-bottom:16px"><h3>Onboardings by month and region</h3>${stackedChart(months.map(monthLabel), byMonthRegion, { faded: (i) => months[i] < VERIFIED_FROM.slice(0, 7) })}</div>
       <div class="grid g2" style="margin-bottom:16px">
-        <div class="card"><h3>By month and source</h3>${stackedChart(months.map(monthLabel), byMonthSource, { height: 200 })}</div>
+        <div class="card"><h3>By month and source</h3>${stackedChart(months.map(monthLabel), byMonthSource, { height: 200, faded: (i) => months[i] < VERIFIED_FROM.slice(0, 7) })}</div>
         <div class="card"><h3>By region</h3>${hbars(groupCount(f, (r) => r.v.region))}<h3 style="margin-top:18px">By project</h3>${hbars(groupCount(f, (r) => r.v.project))}</div>
       </div>
       <div class="grid g3" style="margin-bottom:16px">

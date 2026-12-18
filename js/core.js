@@ -206,7 +206,11 @@ export function barChart(items, { height = 200, color = "url(#hiveGold)", valueF
     <line x1="26" x2="${W}" y1="${H - pad}" y2="${H - pad}" stroke="#262626"/>${bars}</svg></div>`;
 }
 export const SERIES = ["#f5b301", "#8fc9ff", "#7bd88f", "#ff8f6b", "#c39bff", "#9b9b9b"];
-export function stackedChart(keys, series, { height = 220 } = {}) {
+// Data before this day comes from the hand-copied "Информация по Sales Team" file and is not verified.
+export const VERIFIED_FROM = "2026-06-01";
+export const isUnverified = (date) => !!date && date < VERIFIED_FROM;
+export const UNVERIFIED_NOTE = `<div class="muted" style="font-size:12px;margin-top:6px">Faded bars (up to May 2026): historical – not verified.</div>`;
+export function stackedChart(keys, series, { height = 220, faded = () => false } = {}) {
   // keys: x labels; series: [{name, values:[]}]
   if (!keys.length) return `<div class="empty">No data for these filters</div>`;
   const W = Math.max(keys.length * 46, 300), H = height, pad = 26;
@@ -219,11 +223,12 @@ export function stackedChart(keys, series, { height = 220 } = {}) {
     series.forEach((se, si) => {
       const v = se.values[i] || 0; if (!v) return;
       const bh = ((H - pad - 22) * v) / max; y -= bh;
-      out += `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" fill="${SERIES[si % SERIES.length]}"><title>${h(k)} · ${h(se.name)}: ${v}</title></rect>`;
+      out += `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" fill="${SERIES[si % SERIES.length]}"${faded(i) ? ' opacity="0.35"' : ""}><title>${h(k)} · ${h(se.name)}: ${v}${faded(i) ? " (historical – not verified)" : ""}</title></rect>`;
     });
     out += `<text class="val" x="${x + bw / 2}" y="${y - 5}" text-anchor="middle">${totals[i]}</text><text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${h(k)}</text>`;
   });
-  const legend = `<div class="legend">${series.map((se, i) => `<span><i style="background:${SERIES[i % SERIES.length]}"></i>${h(se.name)}</span>`).join("")}</div>`;
+  const anyFaded = keys.some((_, i) => faded(i));
+  const legend = `<div class="legend">${series.map((se, i) => `<span><i style="background:${SERIES[i % SERIES.length]}"></i>${h(se.name)}</span>`).join("")}</div>${anyFaded ? UNVERIFIED_NOTE : ""}`;
   return `<div class="table-wrap"><svg class="chart" viewBox="0 0 ${W} ${H}" style="min-width:${W}px;height:${H}px"><line x1="26" x2="${W}" y1="${H - pad}" y2="${H - pad}" stroke="#262626"/>${out}</svg></div>${legend}`;
 }
 export function hbars(items, { valueFmt = fmtNum, limit = 15 } = {}) {
