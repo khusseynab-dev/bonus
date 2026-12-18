@@ -1,13 +1,43 @@
 import { state, h, today, addDays, fmtDate, fmtUsd, isUnverified, pageHead, loadPeople, loadOnboardings, onbView, exportExcel, options } from "../core.js";
 
-export function onbTable(rows, P, { who = true, limit = 500 } = {}) {
+// Records table with its own search box and pages, so every record can be reached (not only the first page).
+const TABLES = new Map(); let tableSeq = 0;
+export function onbTable(rows, P, { who = true, limit = 200 } = {}) {
   if (!rows.length) return `<div class="empty">No onboardings found</div>`;
-  const shown = rows.slice(0, limit);
+  const id = "t" + ++tableSeq;
+  TABLES.set(id, { rows, P, who, size: limit, q: "", page: 0 });
+  if (TABLES.size > 30) TABLES.delete(TABLES.keys().next().value);
+  return `<div class="onb-tbl" data-tid="${id}">
+    <div class="row" style="margin-bottom:10px"><input class="onb-q" placeholder="Search in these records: Player ID, @telegram, name, country…" style="max-width:420px"></div>
+    <div class="onb-body">${onbBody(id)}</div></div>`;
+}
+function onbBody(id) {
+  const t = TABLES.get(id); if (!t) return "";
+  const q = t.q.trim().toLowerCase().replace(/^@/, "");
+  const list = q ? t.rows.filter(({ o, v }) => [o.player_id, o.contact, v.who, v.country, v.source, v.method, o.amount].some((x) => String(x || "").toLowerCase().replace(/^@/, "").includes(q))) : t.rows;
+  if (!list.length) return `<div class="empty">Nothing matches “${h(t.q)}”</div>`;
+  const pages = Math.ceil(list.length / t.size); t.page = Math.min(t.page, pages - 1);
+  const from = t.page * t.size, shown = list.slice(from, from + t.size), who = t.who;
+  const pager = pages > 1 ? `<div class="spread" style="margin-top:10px"><span class="muted" style="font-size:12.5px">Showing ${from + 1}–${from + shown.length} of ${list.length}</span>
+    <div class="row"><button class="btn plain sm" data-pg="0" ${t.page ? "" : "disabled"}>« First</button><button class="btn plain sm" data-pg="${t.page - 1}" ${t.page ? "" : "disabled"}>‹ Previous</button>
+    <span class="muted" style="font-size:13px;align-self:center">Page ${t.page + 1} of ${pages}</span>
+    <button class="btn plain sm" data-pg="${t.page + 1}" ${t.page < pages - 1 ? "" : "disabled"}>Next ›</button><button class="btn plain sm" data-pg="${pages - 1}" ${t.page < pages - 1 ? "" : "disabled"}>Last »</button></div></div>` : "";
   return `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Player ID</th>${who ? "<th>Brought by</th>" : ""}<th>Country</th><th>Project</th><th>Source</th><th>Method</th><th>Amount</th><th class="n">FD USD</th><th>Contact</th></tr></thead><tbody>
     ${shown.map(({ o, v }) => `<tr><td style="white-space:nowrap">${h(fmtDate(o.fd_date))}</td><td><b>${h(o.player_id)}</b>${o.is_historical ? (isUnverified(o.fd_date) ? ` <span class="pill mute" title="From the hand-copied Информация file">historical – not verified</span>` : ` <span class="pill mute" title="Imported from the lead logs / Agents Statues">sheet</span>`) : ""}</td>
       ${who ? `<td>${h(v.who)}</td>` : ""}<td>${h(v.country)}</td><td>${h(v.project)}</td><td>${h(v.source)}</td><td>${h(v.method)}</td><td>${h(o.amount || "")}</td><td class="n">${fmtUsd(o.fd_usd)}</td><td>${h(o.contact || "")}</td></tr>`).join("")}
-  </tbody></table></div>${rows.length > limit ? `<p class="muted" style="font-size:12.5px">Showing ${limit} of ${rows.length}. Use Export for all.</p>` : ""}`;
+  </tbody></table></div>${pager}`;
 }
+const redraw = (el) => { const box = el.closest(".onb-tbl"); box.querySelector(".onb-body").innerHTML = onbBody(box.dataset.tid); };
+document.addEventListener("input", (e) => {
+  if (!e.target.matches?.(".onb-q")) return;
+  const t = TABLES.get(e.target.closest(".onb-tbl").dataset.tid); if (!t) return;
+  t.q = e.target.value; t.page = 0; redraw(e.target);
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.(".onb-tbl [data-pg]"); if (!b || b.disabled) return;
+  const box = b.closest(".onb-tbl"), t = TABLES.get(box.dataset.tid); if (!t) return;
+  t.page = +b.dataset.pg; redraw(b); box.scrollIntoView({ block: "start", behavior: "smooth" });
+});
 
 export const onbExportRows = (rows) => rows.map(({ o, v }) => ({ Date: o.fd_date, "Player ID": o.player_id, "Brought by": v.who, Group: v.group, Country: v.country, Region: v.region, Project: v.project, Source: v.source, "FD method": v.method, Amount: o.amount || "", "FD USD": o.fd_usd == null ? "" : +o.fd_usd, Contact: o.contact || "", Origin: o.is_historical ? (isUnverified(o.fd_date) ? "historical – not verified" : "imported from sheets") : "entered in the Hive" }));
 
