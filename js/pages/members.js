@@ -1,4 +1,4 @@
-import { db, state, h, q, pageHead, loadPeople, memberName, ROLE_LABEL, options, modal, toast, errText, isAdmin, fmtDate, withBusy } from "../core.js";
+import { db, state, h, q, pageHead, loadPeople, memberName, ROLE_LABEL, options, modal, toast, errText, isAdmin, canEditEmployees, fmtDate, withBusy } from "../core.js";
 
 export async function render(main, params) {
   const L = state.lists;
@@ -47,7 +47,8 @@ async function editMember(m, P, done) {
       <div class="field"><label>Name</label><input name="full_name" value="${h(m.full_name)}"></div>
       <div class="field"><label>Linked employee</label><select name="employee_id"><option value="">Not linked</option>
         ${P.employees.filter((e) => !linkedElsewhere.has(e.id)).map((e) => `<option value="${e.id}" ${e.id === m.employee_id ? "selected" : ""}>${h(e.name_en)} (${h(e.pc_login || "no login")})</option>`).join("")}</select>
-        ${!m.employee_id && guess ? `<small class="gold-t">Suggested: ${h(guess.name_en)}</small>` : ""}</div>
+        ${!m.employee_id && guess ? `<small class="gold-t">Suggested: ${h(guess.name_en)}</small>` : ""}
+        ${!m.employee_id && !guess && canEditEmployees() ? `<button type="button" class="btn ghost sm" id="mkEmp" style="margin-top:6px">+ Create employee record</button>` : ""}</div>
       <div class="field"><label>Department</label><select name="department_id" ${dis}>${options(L.departments, m.department_id || L.departments[0]?.id, { empty: "–" })}</select></div>
       <div class="field"><label>Role</label><select name="role" ${dis}><option value="">–</option>${Object.entries(ROLE_LABEL).map(([k, v]) => `<option value="${k}" ${m.role === k ? "selected" : ""}>${v}</option>`).join("")}</select></div>
       <div class="field"><label>Group</label><select name="group_id" ${dis}>${options(L.groups, m.group_id, { empty: "No group" })}</select></div>
@@ -65,6 +66,23 @@ async function editMember(m, P, done) {
       <div class="row">${admin ? (m.status === "pending" ? `<button class="btn" data-st="active">Approve</button><button class="btn danger" data-st="rejected">Reject</button>`
         : m.status === "active" ? `<button class="btn danger" data-st="deactivated">Deactivate</button>` : `<button class="btn ghost" data-st="active">Reactivate</button>`) : ""}</div>
       <button class="btn ${m.status === "pending" ? "plain" : ""}" data-st="">Save</button></div>`);
+
+  // Person not in the employee sheet (e.g. a head): create their record, take the Reddy ID from their tree box, link both.
+  const mk = el.querySelector("#mkEmp");
+  if (mk) mk.onclick = () => withBusy(mk, async () => {
+    const msg = el.querySelector("#mm"), name = el.querySelector("[name=full_name]").value.trim() || m.full_name;
+    const login = m.email.split("@")[0].toLowerCase().trim();
+    const { data: nodes } = await db.from("tree_nodes").select("id,name,title,reddy_id,employee_id").eq("kind", "person").is("employee_id", null).ilike("name", name);
+    const node = nodes?.length === 1 ? nodes[0] : null;
+    const { data: emp, error } = await db.from("employees").insert({ name_en: name, pc_login: login, reddy_id: node?.reddy_id || null }).select().single();
+    if (error) { msg.className = "msg error"; msg.textContent = errText(error); return; }
+    if (node?.title) await db.from("employee_hr").insert({ employee_id: emp.id, job_title: node.title });
+    const r = await db.from("members").update({ employee_id: emp.id }).eq("id", m.id);
+    if (r.error) { msg.className = "msg error"; msg.textContent = errText(r.error); return; }
+    if (node) await db.from("tree_nodes").update({ employee_id: emp.id }).eq("id", node.id);
+    toast(`Employee record created${node ? " and linked to the tree" : ""} ✓`);
+    close(); done();
+  });
 
   el.querySelectorAll("[data-st]").forEach((b) => (b.onclick = () => withBusy(b, async () => {
     const f = (n) => el.querySelector(`[name=${n}]`);
