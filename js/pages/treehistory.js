@@ -1,4 +1,4 @@
-import { db, state, h, q, pageHead, loadPeople, memberName, isAdmin, toast, errText, confirmBox, seesAll, isHR } from "../core.js";
+import { db, state, h, q, pageHead, fmtDateTime, loadPeople, memberName, isAdmin, toast, errText, confirmBox, seesAll, isHR } from "../core.js";
 
 const FIELDS = ["name", "title", "team_label", "reddy_id", "parent_id", "kind", "employee_id"];
 
@@ -21,7 +21,7 @@ export async function render(main) {
   };
   main.innerHTML = pageHead("Tree history", "Every change to the MENA Tree: who, what and when", `<a class="btn ghost sm" href="#/tree">← Back to tree</a>`) +
     `<div class="card"><div class="table-wrap"><table><thead><tr><th>When</th><th>Who</th><th>Change</th><th></th></tr></thead><tbody>
-    ${changes.map((c) => `<tr><td style="white-space:nowrap" class="muted">${new Date(c.at).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</td><td>${h(who(c.actor))}</td><td>${desc(c)}</td>
+    ${changes.map((c) => `<tr><td style="white-space:nowrap" class="muted">${fmtDateTime(c.at)}</td><td>${h(who(c.actor))}</td><td>${desc(c)}</td>
       <td>${c.undone_at ? `<span class="pill mute">undone</span>` : isAdmin() && !c.action.startsWith("undo") ? `<button class="btn plain sm" data-undo="${c.id}">Undo</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="4" class="empty">No changes yet</td></tr>`}
     </tbody></table></div></div>`;
   main.querySelectorAll("[data-undo]").forEach((b) => (b.onclick = async () => {

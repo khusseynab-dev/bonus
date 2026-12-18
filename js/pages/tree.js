@@ -24,7 +24,8 @@ export async function render(main, params) {
   ]);
   const prevCollapsed = S?.collapsed;
   S = { main, nodes, byId: {}, kids: {}, tgBy: {}, P, editor, edit: S?.edit && editor, zoom: S?.zoom || 1, collapsed: prevCollapsed || new Set(), filter: null, params };
-  nodes.forEach((n) => { S.byId[n.id] = n; (S.kids[n.parent_id || "root"] ||= []).push(n); });
+  nodes.forEach((n) => (S.byId[n.id] = n));
+  nodes.forEach((n) => (S.kids[n.parent_id && S.byId[n.parent_id] ? n.parent_id : "root"] ||= []).push(n));
   tgs.forEach((t) => (S.tgBy[t.employee_id] ||= []).push(t.display));
   if (!prevCollapsed) nodes.forEach((n) => depth(n) >= 2 && S.kids[n.id] && S.collapsed.add(n.id)); // start: top levels open
 

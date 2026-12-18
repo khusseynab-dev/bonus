@@ -15,7 +15,31 @@ export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 export const initials = (name) => String(name || "?").replace(/[._]/g, " ").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
 export const fmtNum = (n, d = 0) => (n == null || isNaN(n) ? "–" : Number(n).toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }));
 export const fmtUsd = (n) => (n == null || isNaN(n) ? "–" : "$" + fmtNum(n, 0));
-export const fmtDate = (d) => (d ? new Date(d + (String(d).length === 10 ? "T00:00:00" : "")).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "–");
+export const fmtDate = (d) => { if (!d) return "–"; const [y, m, dd] = String(d).slice(0, 10).split("-"); return `${dd}/${m}/${y}`; };
+export const fmtDateTime = (ts) => { const d = new Date(ts); return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()} ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`; };
+
+// Show every date box as dd/mm/yyyy, whatever the browser language.
+// The real <input type="date"> stays (hidden behind a calendar button) so pages still read ISO values.
+function enhanceDate(inp) {
+  if (inp.dataset.dmy) return; inp.dataset.dmy = "1";
+  const wrap = document.createElement("span"); wrap.className = "dmy-wrap";
+  const txt = document.createElement("input"); txt.type = "text"; txt.placeholder = "dd/mm/yyyy"; txt.inputMode = "numeric"; txt.className = "dmy";
+  if (inp.readOnly || inp.disabled) txt.disabled = true;
+  const btn = document.createElement("button"); btn.type = "button"; btn.className = "dmy-btn"; btn.textContent = "📅"; btn.title = "Pick a date";
+  inp.parentNode.insertBefore(wrap, inp); wrap.append(txt, btn, inp);
+  const show = () => (txt.value = inp.value ? fmtDate(inp.value) : "");
+  show();
+  inp.addEventListener("change", show); inp.addEventListener("input", show);
+  btn.onclick = () => { try { inp.showPicker(); } catch { inp.focus(); } };
+  txt.addEventListener("change", () => {
+    const m = txt.value.trim().match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+    if (!txt.value.trim()) inp.value = "";
+    else if (m && +m[2] >= 1 && +m[2] <= 12 && +m[1] >= 1 && +m[1] <= 31) inp.value = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+    else { txt.classList.add("bad"); setTimeout(() => txt.classList.remove("bad"), 1500); show(); return; }
+    show(); inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+}
+new MutationObserver(() => document.querySelectorAll('input[type=date]:not([data-dmy])').forEach(enhanceDate)).observe(document.documentElement, { childList: true, subtree: true });
 export const monthKey = (d) => String(d).slice(0, 7);
 export const monthLabel = (k) => { const [y, m] = k.split("-"); return new Date(+y, +m - 1, 1).toLocaleDateString("en-GB", { month: "short", year: "2-digit" }); };
 

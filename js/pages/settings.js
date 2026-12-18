@@ -9,7 +9,8 @@ const T = () => {
     deposit_methods: { label: "Deposit methods", order: "name", cols: [["name", "Method"], ["active", "Active", "bool"]] },
     projects: { label: "Projects", order: "name", cols: [["name", "Project"], ["active", "Active", "bool"]] },
     groups: { label: "Groups", order: "name", cols: [["name", "Group"], ["department_id", "Department", "select", L.departments], ["region_id", "Region (sets minimum)", "select", L.regions], ["lead_member_id", "Group lead", "select", null], ["active", "Active", "bool"]] },
-    departments: { label: "Departments", order: "name", cols: [["name", "Department"], ["has_tree", "Sees MENA Tree", "bool"]] },
+    departments: { label: "Departments", order: "name", cols: [["name", "Department"], ["has_tree", "Sees MENA Tree", "bool"], ["tree_root_id", "Tree starts at (for employees and group leads)", "select", null]],
+      note: "Employees and group leads only see the tree from this box down. Team leads, reporters, heads and admin see the whole tree." },
     history_aliases: { label: "Old-data names", key: "alias", order: "alias", cols: [["alias", "Name in old sheet"], ["employee_id", "Employee", "select", null]], note: "Links the SM names in imported old data to employees, so each person sees the first deposits they brought." },
   };
 };
@@ -21,6 +22,7 @@ export async function render(main, params) {
   const P = await loadPeople(true);
   if (tab === "groups") cfg.cols[3][3] = P.members.filter((m) => m.status === "active").map((m) => ({ id: m.id, name: memberName(m, P) }));
   if (tab === "history_aliases") cfg.cols[1][3] = P.employees.map((e) => ({ id: e.id, name: e.name_en }));
+  if (tab === "departments") cfg.cols[2][3] = (await fetchAll(() => db.from("tree_nodes").select("id,name,title").order("name"))).map((n) => ({ id: n.id, name: n.name + (n.title ? " · " + n.title : "") }));
   const key = cfg.key || "id";
   const rows = await fetchAll(() => db.from(tab).select("*").order(cfg.order));
   let extra = "";
@@ -52,7 +54,7 @@ export async function render(main, params) {
     const tr = b.closest("tr"), rec = {};
     for (const [k, , type] of cfg.cols) {
       const el = tr.querySelector(`[name=${k}]`);
-      rec[k] = type === "bool" ? el.checked : type === "int" ? +el.value || 0 : type === "select" ? (el.value === "" ? null : (k.endsWith("member_id") ? el.value : +el.value)) : el.value.trim();
+      rec[k] = type === "bool" ? el.checked : type === "int" ? +el.value || 0 : type === "select" ? (el.value === "" ? null : (/member_id|root_id/.test(k) ? el.value : +el.value)) : el.value.trim();
     }
     if (!rec[cfg.cols[0][0]]) return toast("Name is required", "error");
     const res = tr.dataset.new !== undefined ? await db.from(tab).insert(rec) : await db.from(tab).update(rec).eq(key, tr.dataset.k);

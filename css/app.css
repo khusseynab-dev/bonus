@@ -159,3 +159,12 @@ td .btn{white-space:nowrap}
   .pc{background:#fff!important;color:#000;border-color:#999!important}
   .pc small,.pc em{color:#333}
 }
+
+/* dd/mm/yyyy date boxes */
+.dmy-wrap{position:relative;display:block}
+.dmy-wrap input.dmy{padding-right:40px}
+.dmy-wrap input.dmy.bad{border-color:var(--error)}
+.dmy-wrap input[type=date]{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none}
+.dmy-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;font-size:15px;filter:grayscale(1) brightness(1.6)}
+.top .dmy-wrap{display:inline-block;width:160px}
+.pc .tg{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top}

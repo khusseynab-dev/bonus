@@ -1,4 +1,4 @@
-import { db, state, h, q, pageHead, toast, errText, normTg, tgLink, ROLE_LABEL, fmtDate, confirmBox } from "../core.js";
+import { db, state, h, q, pageHead, canEditEmployees, toast, errText, normTg, tgLink, ROLE_LABEL, fmtDate, confirmBox } from "../core.js";
 
 // Work TG editor, also used on Employee records
 export async function tgEditor(container, employeeId, { canEdit = true } = {}) {
@@ -36,7 +36,7 @@ export async function render(main) {
     `<div class="grid g2">
       <div class="card gold"><h3>Account details</h3>
         ${e ? `<div class="form-grid">${ro("Employee name", e.name_en)}${ro("Reddy ID", e.reddy_id)}${ro("Login (PC login)", e.pc_login)}${ro("Mailbox", e.mailbox)}</div>
-          <p class="lock" style="margin-top:12px">🔒 Wrong details? Ask an admin or employee data editor to fix them.</p>`
+          ${canEditEmployees() ? `<div class="row" style="margin-top:12px"><a class="btn ghost sm" href="#/hr?id=${e.id}">✎ Edit my details</a></div>` : `<p class="lock" style="margin-top:12px">🔒 Wrong details? Ask an admin or employee data editor to fix them.</p>`}`
         : `<div class="row"><span class="pill warn">Not linked</span></div><p class="muted" style="line-height:1.6">Your account isn't linked to the employee list yet (no PC login matched <b>${h(m.email.split("@")[0])}</b>). An admin or employee data editor will link it on the Members page.</p>
           <div class="form-grid">${ro("Name", m.full_name)}${ro("Mailbox", m.email)}</div>`}
         <h3 style="margin-top:22px">Work Telegram account(s)</h3>
