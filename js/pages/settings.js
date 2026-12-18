@@ -20,7 +20,10 @@ const T = () => {
 export async function render(main, params) {
   const tab = params.get("tab") || "countries";
   const tables = T();
-  if (!state.lists.scopeNames) delete tables.scope_names;   // SQL v4 not run yet
+  if (!state.lists.scopeNames) {   // SQL v4 not run yet
+    delete tables.scope_names;
+    tables.countries.cols = tables.countries.cols.filter((c) => c[0] !== "whole_dept_only");
+  }
   const cfg = tables[tab];
   const P = await loadPeople(true);
   if (tab === "groups") cfg.cols[3][3] = P.members.filter((m) => m.status === "active").map((m) => ({ id: m.id, name: memberName(m, P) }));
