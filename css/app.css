@@ -231,3 +231,14 @@ html[data-theme=light] .side{background:linear-gradient(to top,rgba(245,179,1,.1
 .onb-tbl .del-q{color:#ff8a8f;font-weight:600;font-size:12.5px;margin-right:2px}
 html[data-theme=light] .onb-tbl .del-pop{background:#fff5f5}
 html[data-theme=light] .onb-tbl .del-q{color:#c62828}
+/* daily report: lead counts */
+.leads-grid input{width:100%;max-width:110px;text-align:right;margin-left:auto;display:block}
+.leads-grid td,.leads-grid th{padding:6px 8px}
+.leads-total td{font-weight:700;border-top:1px solid rgba(245,179,1,.35);color:var(--gold-hi)}
+.leads-rep th.grp{text-align:center;border-bottom:1px solid rgba(245,179,1,.25)}
+.leads-rep tr.dim td{opacity:.5}
+.leads-rep td,.leads-rep th{white-space:nowrap}
+html[data-theme=light] .leads-total td{color:var(--gold-text)}
+.leads-rep{font-size:13px}
+.leads-rep td,.leads-rep th{padding:8px 9px}
+.leads-rep thead th{font-size:10.5px;letter-spacing:.4px}

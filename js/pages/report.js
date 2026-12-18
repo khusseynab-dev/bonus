@@ -1,3 +1,4 @@
+import { leadsGrid, wireLeadsGrid, readLeads, leadsView, oldNotes, commentBlock } from "../leads.js";
 import { db, state, h, q, today, fmtDate, fmtUsd, options, pageHead, toast, errText, isAdmin, loadPeople, memberName, modal, withBusy, confirmBox } from "../core.js";
 
 let ctx;
@@ -12,7 +13,7 @@ export async function render(main, params) {
 
   const [report] = await q(db.from("daily_reports").select("*").eq("member_id", memberId).eq("report_date", date));
   const onbs = report ? await q(db.from("onboardings").select("*").eq("report_id", report.id).order("id")) : [];
-  const past = await q(db.from("daily_reports").select("id,report_date,submitted_at,did_today").eq("member_id", memberId).order("report_date", { ascending: false }).limit(31));
+  const past = await q(db.from("daily_reports").select("id,report_date,submitted_at").eq("member_id", memberId).order("report_date", { ascending: false }).limit(31));
   ctx = { date, memberId, target, report, removed: [], editable };
 
   const adminBar = isAdmin() ? `<div class="card" style="margin-bottom:16px"><div class="filters" style="margin:0">
@@ -26,12 +27,10 @@ export async function render(main, params) {
     (!editable ? `<div class="card" style="margin-bottom:16px"><span class="lock">🔒 This day is closed. Only an admin can change it.</span></div>` : "") +
     `<div class="grid g2" style="grid-template-columns:1.6fr 1fr">
       <div class="card gold">
-        <h3>What I did today</h3>
-        <div class="field"><textarea id="did" rows="5" maxlength="5000" placeholder="Calls, chats, meetings, follow-ups…" ${editable ? "" : "readonly"}>${h(report?.did_today || "")}</textarea></div>
-        <div class="form-grid" style="grid-template-columns:1fr 1fr;margin-top:14px">
-          <div class="field"><label>Problems faced</label><textarea id="faced" rows="4" maxlength="5000" ${editable ? "" : "readonly"}>${h(report?.problems_faced || "")}</textarea></div>
-          <div class="field"><label>Problems solved</label><textarea id="solved" rows="4" maxlength="5000" ${editable ? "" : "readonly"}>${h(report?.problems_solved || "")}</textarea></div>
-        </div>
+        <h3>Leads today</h3>
+        ${leadsGrid(report, editable)}
+        <div class="field" style="margin-top:14px"><label>Comment</label><textarea id="comment" rows="3" maxlength="5000" placeholder="Anything to add (optional)" ${editable ? "" : "readonly"}>${h(report?.comment || "")}</textarea></div>
+        ${oldNotes(report) ? `<details style="margin-top:10px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Notes written in the earlier format</summary>${oldNotes(report)}</details>` : ""}
       </div>
       <div class="card"><h3>Past reports</h3>
         ${past.length ? `<div class="team-list">${past.map((r) => `<a href="#" data-past="${r.id}" class="spread" style="color:inherit;text-decoration:none;padding:6px 4px;border-bottom:1px solid #1c1c1c">
@@ -47,6 +46,7 @@ export async function render(main, params) {
     </div>
     ${editable ? `<div class="row" style="margin-top:16px;justify-content:flex-end"><span class="msg" id="msg"></span><button class="btn" id="save">${report?.submitted_at ? "Save changes" : "Submit report"}</button></div>` : ""}`;
 
+  wireLeadsGrid(main);
   onbs.forEach((o) => addRow(o));
   syncEmpty();
 
@@ -97,8 +97,6 @@ export async function render(main, params) {
 async function save() {
   const main = document.querySelector("#main"), msg = main.querySelector("#msg");
   msg.className = "msg"; msg.textContent = "";
-  const did = main.querySelector("#did").value.trim();
-  if (!did) { msg.className = "msg error"; msg.textContent = "Write what you did today."; return; }
   // validate rows
   const rows = [...main.querySelectorAll("#rows tr")].map((tr) => {
     const v = (n) => tr.querySelector(`[name=${n}]`).value.trim();
@@ -111,7 +109,7 @@ async function save() {
     if (bad) { msg.className = "msg error"; msg.textContent = `Row ${rows.indexOf(r) + 1}: ${bad}`; r.tr.querySelector("input,select").focus(); return; }
   }
   try {
-    const payload = { member_id: ctx.memberId, report_date: ctx.date, did_today: did, problems_faced: main.querySelector("#faced").value.trim(), problems_solved: main.querySelector("#solved").value.trim(), submitted_at: ctx.report?.submitted_at || new Date().toISOString(), updated_at: new Date().toISOString() };
+    const payload = { member_id: ctx.memberId, report_date: ctx.date, comment: main.querySelector("#comment").value.trim(), ...readLeads(main), submitted_at: ctx.report?.submitted_at || new Date().toISOString(), updated_at: new Date().toISOString() };
     let report;
     const res = ctx.report
       ? await db.from("daily_reports").update(payload).eq("id", ctx.report.id).select().single()
@@ -146,7 +144,7 @@ async function showPast(id) {
   const onbs = await q(db.from("onboardings").select("*").eq("report_id", id));
   const L = state.lists;
   const block = (t, v) => `<h3 style="margin:14px 0 6px;font-size:13px" class="muted">${t}</h3><div style="white-space:pre-wrap;line-height:1.55">${h(v || "–")}</div>`;
-  const { el } = modal(`Report · ${fmtDate(r.report_date)}`, block("What I did", r.did_today) + block("Problems faced", r.problems_faced) + block("Problems solved", r.problems_solved) +
+  const { el } = modal(`Report · ${fmtDate(r.report_date)}`, `<h3 style="margin:4px 0 6px;font-size:13px" class="muted">Leads</h3>` + leadsView(r) + commentBlock(r) + oldNotes(r) +
     `<h3 style="margin:18px 0 6px;font-size:13px" class="muted">Onboardings (${onbs.length})</h3>` +
     (onbs.length ? `<div class="table-wrap"><table><thead><tr><th>Player ID</th><th>Country</th><th>Project</th><th>Source</th><th class="n">FD USD</th></tr></thead><tbody>${onbs.map((o) => `<tr><td>${h(o.player_id)}</td><td>${h(L.countryById[o.country_id]?.name || "")}</td><td>${h(L.projectById[o.project_id]?.name || "")}</td><td>${h(L.sourceById[o.source_id]?.name || "")}</td><td class="n">${fmtUsd(o.fd_usd)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="muted">None</div>`) +
     (r.report_date === today() || isAdmin() ? `<div class="row" style="margin-top:16px"><a class="btn sm" href="#/report${isAdmin() ? `?member=${r.member_id}&date=${r.report_date}` : ""}">Edit</a></div>` : `<p class="lock" style="margin-top:14px">🔒 Closed. Only an admin can change past days.</p>`));
