@@ -3,7 +3,7 @@ import { db, state, h, q, pageHead, toast, errText, loadLists, loadPeople, membe
 const T = () => {
   const L = state.lists;
   return {
-    countries: { label: "Countries", order: "name", cols: [["name", "Country"], ["region_id", "Region", "select", L.regions], ["active", "Active", "bool"]] },
+    countries: { label: "Countries", order: "name", cols: [["name", "Country"], ["region_id", "Region", "select", L.regions], ["whole_dept_only", "Whole department only", "bool"], ["active", "Active", "bool"]] },
     regions: { label: "Regions & minimums", order: "sort", cols: [["name", "Region"], ["monthly_minimum", "Monthly minimum", "int"], ["sort", "Order", "int"]] },
     sources: { label: "Sources", order: "sort", cols: [["name", "Source"], ["counts_as_onboarding", "Counts as onboarding", "bool"], ["active", "Active", "bool"], ["sort", "Order", "int"]] },
     deposit_methods: { label: "Deposit methods", order: "name", cols: [["name", "Method"], ["active", "Active", "bool"]] },
@@ -11,6 +11,8 @@ const T = () => {
     groups: { label: "Groups", order: "name", cols: [["name", "Group"], ["department_id", "Department", "select", L.departments], ["region_id", "Region (sets minimum)", "select", L.regions], ["lead_member_id", "Group lead", "select", null], ["active", "Active", "bool"]] },
     departments: { label: "Departments", order: "name", cols: [["name", "Department"], ["has_tree", "Sees MENA Tree", "bool"], ["tree_root_id", "Tree starts at (for employees and group leads)", "select", null]],
       note: "Employees and group leads only see the tree from this box down. Team leads, reporters, heads and admin see the whole tree." },
+    scope_names: { label: "Sales scope", key: "name", order: "name", cols: [["name", "Manager name (as shown in the Hive)"], ["in_sales", "Sales team", "bool"], ["sales_until", "Sales team until (dd/mm/yyyy, optional)", "date"], ["note", "Note"]],
+      note: "Dashboard switch “Sales team only / Whole department”. Ticked = counts in Sales team only (up to the end date, if set). Unticked = Whole department only. Names not listed count as Sales only if linked to an employee." },
     history_aliases: { label: "Old-data names", key: "alias", order: "alias", cols: [["alias", "Name in old sheet"], ["employee_id", "Employee", "select", null]], note: "Links the SM names in imported old data to employees, so each person sees the first deposits they brought." },
   };
 };
@@ -18,6 +20,7 @@ const T = () => {
 export async function render(main, params) {
   const tab = params.get("tab") || "countries";
   const tables = T();
+  if (!state.lists.scopeNames) delete tables.scope_names;   // SQL v4 not run yet
   const cfg = tables[tab];
   const P = await loadPeople(true);
   if (tab === "groups") cfg.cols[3][3] = P.members.filter((m) => m.status === "active").map((m) => ({ id: m.id, name: memberName(m, P) }));
@@ -40,6 +43,7 @@ export async function render(main, params) {
     const v = r?.[k];
     if (type === "bool") return `<input type="checkbox" name="${k}" ${v ? "checked" : ""}>`;
     if (type === "select") return `<select name="${k}"><option value="">–</option>${opts.map((o) => `<option value="${o.id}" ${String(o.id) === String(v) ? "selected" : ""}>${h(o.name)}</option>`).join("")}</select>`;
+    if (type === "date") return `<input type="date" name="${k}" value="${h(v ?? "")}">`;
     return `<input name="${k}" ${type === "int" ? 'type="number" min="0"' : ""} value="${h(v ?? "")}" ${k === key && r ? "readonly" : ""}>`;
   };
   main.innerHTML = pageHead("Settings", "Lists used in the forms. A new department can get its own lists without code.") +
@@ -54,7 +58,7 @@ export async function render(main, params) {
     const tr = b.closest("tr"), rec = {};
     for (const [k, , type] of cfg.cols) {
       const el = tr.querySelector(`[name=${k}]`);
-      rec[k] = type === "bool" ? el.checked : type === "int" ? +el.value || 0 : type === "select" ? (el.value === "" ? null : (/member_id|root_id/.test(k) ? el.value : +el.value)) : el.value.trim();
+      rec[k] = type === "bool" ? el.checked : type === "int" ? +el.value || 0 : type === "select" ? (el.value === "" ? null : (/member_id|root_id/.test(k) ? el.value : +el.value)) : type === "date" ? (el.value || null) : el.value.trim();
     }
     if (!rec[cfg.cols[0][0]]) return toast("Name is required", "error");
     const res = tr.dataset.new !== undefined ? await db.from(tab).insert(rec) : await db.from(tab).update(rec).eq(key, tr.dataset.k);

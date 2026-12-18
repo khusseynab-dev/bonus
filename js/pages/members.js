@@ -55,7 +55,8 @@ async function editMember(m, P, done) {
       <div class="field"><label>Start date</label><input type="date" name="start_date" value="${m.start_date || ""}" ${dis}></div>
       <div class="field"><label>Probation until</label><input type="date" name="probation_end" value="${m.probation_end || ""}" ${dis}></div>
     </div>
-    <h3 style="margin:18px 0 8px;font-size:13px" class="muted">Countries</h3>
+    <div class="spread" style="margin:18px 0 8px"><h3 style="margin:0;font-size:13px" class="muted">Countries</h3>
+      ${admin ? `<div class="row"><button type="button" class="btn plain sm" data-cty="1">Select all</button><button type="button" class="btn plain sm" data-cty="0">Clear all</button></div>` : ""}</div>
     <div class="row">${L.countries.map((c) => `<label class="check" style="min-width:130px"><input type="checkbox" name="cty" value="${c.id}" ${have.has(c.id) ? "checked" : ""} ${dis}>${h(c.name)}</label>`).join("")}</div>
     <h3 style="margin:18px 0 8px;font-size:13px" class="muted">Extra permissions</h3>
     <label class="check"><input type="checkbox" name="can_edit_tree" ${m.can_edit_tree ? "checked" : ""} ${dis}> Tree editor: can edit the MENA Tree</label>
@@ -67,6 +68,7 @@ async function editMember(m, P, done) {
         : m.status === "active" ? `<button class="btn danger" data-st="deactivated">Deactivate</button>` : `<button class="btn ghost" data-st="active">Reactivate</button>`) : ""}</div>
       <button class="btn ${m.status === "pending" ? "plain" : ""}" data-st="">Save</button></div>`);
 
+  el.querySelectorAll("[data-cty]").forEach((b) => (b.onclick = () => el.querySelectorAll("[name=cty]").forEach((c) => (c.checked = b.dataset.cty === "1"))));
   // Person not in the employee sheet (e.g. a head): create their record, take the Reddy ID from their tree box, link both.
   const mk = el.querySelector("#mkEmp");
   if (mk) mk.onclick = () => withBusy(mk, async () => {

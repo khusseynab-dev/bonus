@@ -91,9 +91,11 @@ export async function loadLists(force = false) {
     q(db.from("groups").select("*").order("name")),
     q(db.from("departments").select("*").order("name")),
   ]);
+  const scope = await db.from("scope_names").select("*");   // missing table (SQL v4 not run yet) → switch hidden
+  const scopeNames = scope.error ? null : Object.fromEntries(scope.data.map((x) => [x.name, x]));
   const by = (arr) => Object.fromEntries(arr.map((x) => [x.id, x]));
   Object.assign(state.lists, {
-    loaded: true, regions, countries, sources, methods, projects, groups, departments,
+    loaded: true, regions, countries, sources, methods, projects, groups, departments, scopeNames,
     regionById: by(regions), countryById: by(countries), sourceById: by(sources),
     methodById: by(methods), projectById: by(projects), groupById: by(groups), departmentById: by(departments),
   });
@@ -268,6 +270,17 @@ export async function loadOnboardings({ from, to, extra } = {}) {
     if (extra) qy = extra(qy);
     return qy.order("fd_date", { ascending: false }).order("id", { ascending: false });
   });
+}
+// "Sales team only": the person is marked Sales in Settings → Sales scope (until their end date, if any)
+// and the country is not a whole-department-only country. Names not in the list count as Sales
+// only when they are linked to a Hive employee.
+export function inSalesTeam(o, v) {
+  const S = state.lists.scopeNames;
+  if (!S) return true;
+  if (state.lists.countryById[o.country_id]?.whole_dept_only) return false;
+  const r = S[v.who];
+  if (!r) return !!o.employee_id;
+  return r.in_sales && (!r.sales_until || o.fd_date <= r.sales_until);
 }
 // Display helpers for one onboarding row
 export function onbView(o, P) {

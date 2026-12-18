@@ -1,10 +1,11 @@
-import { state, h, today, fmtNum, fmtUsd, pageHead, loadPeople, loadOnboardings, onbView, memberName, groupCount, barChart, stackedChart, hbars, exportExcel, monthKey, monthLabel, VERIFIED_FROM, seesAll, isGroupLead, options } from "../core.js";
+import { state, h, today, fmtNum, fmtUsd, pageHead, loadPeople, loadOnboardings, onbView, memberName, groupCount, barChart, stackedChart, hbars, exportExcel, monthKey, monthLabel, VERIFIED_FROM, inSalesTeam, seesAll, isGroupLead, options } from "../core.js";
 import { onbTable, onbExportRows } from "./onboarding.js";
 
 export async function render(main, params) {
   const L = state.lists;
   const [P, all] = await Promise.all([loadPeople(), loadOnboardings()]);
-  const rows = all.map((o) => ({ o, v: onbView(o, P) }));
+  const rows = all.map((o) => { const v = onbView(o, P); return { o, v, sales: inSalesTeam(o, v) }; });
+  const hasScope = !!L.scopeNames && seesAll();
   const scope = seesAll() ? "All of Sales" : isGroupLead() ? "Your team" : "Your own numbers";
   const managers = [...new Set(rows.map((r) => r.v.who))].sort();
   const groups = [...new Set(rows.map((r) => r.v.group))].filter((g) => g !== "–").sort();
@@ -12,7 +13,8 @@ export async function render(main, params) {
   const defFrom = params.get("from") || (rows.length ? `${+y - 1}${today().slice(4, 8)}01` : "");
 
   main.innerHTML = pageHead("Dashboard", `${scope} · live from daily reports and old data`, `<button class="btn ghost sm" id="exp">Export to Excel</button>`) +
-    `<div class="card" style="margin-bottom:16px"><div class="filters" style="margin:0">
+    `${hasScope ? `<div class="tabs" id="scope" style="margin-bottom:12px"><button data-s="sales" class="on">Sales team only</button><button data-s="all">Whole department</button></div>` : ""}
+    <div class="card" style="margin-bottom:16px"><div class="filters" style="margin:0">
       <div class="field"><label>From</label><input type="date" id="f1" value="${defFrom}"></div>
       <div class="field"><label>To</label><input type="date" id="f2" value="${today()}"></div>
       ${groups.length > 1 ? `<div class="field"><label>Group</label><select id="fg"><option value="">All</option>${groups.map((g) => `<option>${h(g)}</option>`).join("")}</select></div>` : ""}
@@ -25,7 +27,8 @@ export async function render(main, params) {
     </div></div><div id="out"></div>`;
 
   const val = (id) => main.querySelector(id)?.value || "";
-  const filtered = () => rows.filter(({ o, v }) => v.counts &&
+  let scopeAll = !hasScope;
+  const filtered = () => rows.filter(({ o, v, sales }) => v.counts && (scopeAll || sales) &&
     (!val("#f1") || o.fd_date >= val("#f1")) && (!val("#f2") || o.fd_date <= val("#f2")) &&
     (!val("#fg") || v.group === val("#fg")) && (!val("#fm") || v.who === val("#fm")) && (!val("#fr") || v.region === val("#fr")) &&
     (!val("#fc") || v.country === val("#fc")) && (!val("#fs") || v.source === val("#fs")) && (!val("#fp") || String(o.project_id) === val("#fp")));
@@ -72,6 +75,10 @@ export async function render(main, params) {
       <div class="card"><h3>Records (${f.length})</h3>${onbTable(f, P, { limit: 200 })}</div>`;
   };
   main.querySelectorAll(".filters input,.filters select").forEach((el) => el.addEventListener("change", draw));
+  main.querySelectorAll("#scope [data-s]").forEach((b) => (b.onclick = () => {
+    scopeAll = b.dataset.s === "all";
+    main.querySelectorAll("#scope [data-s]").forEach((x) => x.classList.toggle("on", x === b)); draw();
+  }));
   main.querySelector("#reset").onclick = () => { main.querySelectorAll(".filters select").forEach((s) => (s.value = "")); main.querySelector("#f1").value = defFrom; main.querySelector("#f2").value = today(); draw(); };
   main.querySelector("#exp").onclick = () => {
     const f = filtered();
