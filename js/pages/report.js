@@ -59,7 +59,7 @@ export async function render(main, params) {
       <div id="onbEmptyMarker"></div><div id="onbEmpty" class="empty">No onboardings added.${editable ? " Click “+ Add onboarding” and paste the form from the Reddy chat." : ""}</div>
     </div>
     <div class="card${btRows.length || btOk ? "" : " hidden"}" id="btCard" style="margin-top:16px">
-      <div class="spread"><h3 style="margin:0">BT agents today</h3><span class="muted" style="font-size:12.5px">Saved to the Agents tab. Not counted as onboardings.</span></div>
+      <h3 style="margin:0">BT agents today</h3>
       <div class="table-wrap" style="margin-top:12px"><table class="onb-table bt-table"><thead><tr>
         <th></th><th>Player ID</th><th>Source (lead from)</th><th>Full name</th><th>Country</th><th>E-mail</th><th>Phone</th><th>Document no.</th><th>Method</th><th>Wallet</th></tr></thead>
         <tbody id="btRows"></tbody></table></div>
