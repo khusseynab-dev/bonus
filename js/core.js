@@ -94,14 +94,14 @@ export async function q(promise) {
   if (error) throw error;
   return data;
 }
-// Fetch every row (PostgREST returns 1000 at a time)
-export async function fetchAll(build, page = 1000) {
+// Fetch every row (PostgREST returns 1000 at a time). Pages are asked for 4 at a time, in parallel,
+// so 9,000 rows take 3 short waits instead of 10. The query must have a stable order.
+export async function fetchAll(build, page = 1000, wave = 4) {
   let out = [], from = 0;
   for (;;) {
-    const rows = await q(build().range(from, from + page - 1));
-    out = out.concat(rows);
-    if (rows.length < page) return out;
-    from += page;
+    const parts = await Promise.all(Array.from({ length: wave }, (_, i) => q(build().range(from + i * page, from + (i + 1) * page - 1))));
+    for (const rows of parts) { out = out.concat(rows); if (rows.length < page) return out; }
+    from += wave * page;
   }
 }
 
@@ -277,8 +277,8 @@ let peopleCache;
 export async function loadPeople(force = false) {
   if (peopleCache && !force) return peopleCache;
   const [employees, members] = await Promise.all([
-    fetchAll(() => db.from("employees").select("id,name_en,reddy_id,pc_login,mailbox,active").order("name_en")),
-    fetchAll(() => db.from("members").select("id,email,full_name,status,role,group_id,employee_id,department_id,start_date,probation_end,can_edit_tree,can_edit_employees,created_at" + (state.lists.jobTitles ? ",title_id" : "") + (hasPermsCol() ? ",perms" : "")).order("full_name")),
+    fetchAll(() => db.from("employees").select("id,name_en,reddy_id,pc_login,mailbox,active").order("name_en").order("id")),
+    fetchAll(() => db.from("members").select("id,email,full_name,status,role,group_id,employee_id,department_id,start_date,probation_end,can_edit_tree,can_edit_employees,created_at" + (state.lists.jobTitles ? ",title_id" : "") + (hasPermsCol() ? ",perms" : "")).order("full_name").order("id")),
   ]);
   const empById = Object.fromEntries(employees.map((e) => [e.id, e]));
   const memById = Object.fromEntries(members.map((m) => [m.id, m]));
@@ -289,14 +289,23 @@ export async function loadPeople(force = false) {
 export const memberName = (m, P) => (m && ((m.employee_id && P?.empById[m.employee_id]?.name_en) || m.full_name || m.email)) || "–";
 
 export const ONB_FIELDS = "id,fd_date,player_id,member_id,employee_id,report_id,country_id,project_id,source_id,method_id,amount,fd_usd,contact,is_historical,sm_raw,country_raw,source_raw,method_raw,team_raw,created_by,created_at";
+// All onboardings are kept for 5 minutes while moving between pages; saving or deleting clears it.
+let onbCache = null;
+export const dropOnbCache = () => { onbCache = null; };
 export async function loadOnboardings({ from, to, extra } = {}) {
-  return fetchAll(() => {
+  if (!extra && onbCache && Date.now() - onbCache.at < 5 * 60 * 1000) {
+    const all = onbCache.rows;
+    return from || to ? all.filter((o) => (!from || o.fd_date >= from) && (!to || o.fd_date <= to)) : all.slice();
+  }
+  const rows = await fetchAll(() => {
     let qy = db.from("onboardings").select(ONB_FIELDS);
     if (from) qy = qy.gte("fd_date", from);
     if (to) qy = qy.lte("fd_date", to);
     if (extra) qy = extra(qy);
     return qy.order("fd_date", { ascending: false }).order("id", { ascending: false });
   });
+  if (!from && !to && !extra) onbCache = { at: Date.now(), rows };
+  return rows.slice();
 }
 // "Sales team only": the person is marked Sales in Settings → Sales scope (until their end date, if any)
 // and the country is not a whole-department-only country. Names not in the list count as Sales

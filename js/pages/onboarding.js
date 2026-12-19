@@ -1,4 +1,4 @@
-import { db, state, h, toast, errText, isAdmin, can, today, addDays, fmtDate, fmtUsd, isUnverified, pageHead, loadPeople, loadOnboardings, onbView, exportExcel, options } from "../core.js";
+import { dropOnbCache, db, state, h, toast, errText, isAdmin, can, today, addDays, fmtDate, fmtUsd, isUnverified, pageHead, loadPeople, loadOnboardings, onbView, exportExcel, options } from "../core.js";
 
 // Records table with its own search box and pages, so every record can be reached (not only the first page).
 const TABLES = new Map(); let tableSeq = 0;
@@ -52,7 +52,7 @@ document.addEventListener("click", async (e) => {
   b.disabled = true; b.textContent = "…";
   const { error } = await db.from("onboardings").delete().eq("id", id);
   if (error) { b.disabled = false; b.textContent = "Yes"; toast(errText(error)); return; }
-  t.rows = t.rows.filter((x) => x.o.id !== id); redraw(box.querySelector(".onb-body"));
+  dropOnbCache(); t.rows = t.rows.filter((x) => x.o.id !== id); redraw(box.querySelector(".onb-body"));
   toast(`Deleted ${r.o.player_id} (${r.v.who}, ${fmtDate(r.o.fd_date)})`);
 });
 document.addEventListener("click", (e) => {

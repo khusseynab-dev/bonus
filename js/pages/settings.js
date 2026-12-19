@@ -1,4 +1,4 @@
-import { db, state, h, q, pageHead, toast, errText, loadLists, loadPeople, memberName, fetchAll, PERMS, permsReady } from "../core.js";
+import { dropOnbCache, db, state, h, q, pageHead, toast, errText, loadLists, loadPeople, memberName, fetchAll, PERMS, permsReady } from "../core.js";
 
 const T = () => {
   const L = state.lists;
@@ -31,13 +31,13 @@ export async function render(main, params) {
   const P = await loadPeople(true);
   if (tab === "groups") cfg.cols[3][3] = P.members.filter((m) => m.status === "active").map((m) => ({ id: m.id, name: memberName(m, P) }));
   if (tab === "history_aliases") cfg.cols[1][3] = P.employees.map((e) => ({ id: e.id, name: e.name_en }));
-  if (tab === "departments") cfg.cols[2][3] = (await fetchAll(() => db.from("tree_nodes").select("id,name,title").order("name"))).map((n) => ({ id: n.id, name: n.name + (n.title ? " · " + n.title : "") }));
+  if (tab === "departments") cfg.cols[2][3] = (await fetchAll(() => db.from("tree_nodes").select("id,name,title").order("name").order("id"))).map((n) => ({ id: n.id, name: n.name + (n.title ? " · " + n.title : "") }));
   const key = cfg.key || "id";
-  const rows = await fetchAll(() => db.from(tab).select("*").order(cfg.order));
+  const rows = await fetchAll(() => db.from(tab).select("*").order(cfg.order), 1000, 1);
   let extra = "";
   if (tab === "history_aliases") {
     // SM names in old data with no link yet
-    const raw = await fetchAll(() => db.from("onboardings").select("sm_raw").eq("is_historical", true).is("employee_id", null));
+    const raw = await fetchAll(() => db.from("onboardings").select("sm_raw").eq("is_historical", true).is("employee_id", null).order("id"));
     const cnt = {}; raw.forEach((r) => r.sm_raw && (cnt[r.sm_raw] = (cnt[r.sm_raw] || 0) + 1));
     const known = new Set(rows.map((r) => r.alias));
     const open = Object.entries(cnt).filter(([k]) => !known.has(k)).sort((a, b) => b[1] - a[1]);
@@ -80,6 +80,7 @@ export async function render(main, params) {
     await loadLists(true); render(main, params);
   }));
   main.querySelector("#apply")?.addEventListener("click", async () => {
+    dropOnbCache();
     for (const r of await q(db.from("history_aliases").select("*"))) {
       if (!r.employee_id) continue;
       const { error } = await db.from("onboardings").update({ employee_id: r.employee_id }).eq("is_historical", true).eq("sm_raw", r.alias).is("employee_id", null);

@@ -1,6 +1,6 @@
 import { parseForms, matchList, sameManager, contactOf, AGENT_FIELDS } from "../agentform.js";
 import { leadsGrid, wireLeadsGrid, readLeads, oldNotes, isSalesRole, reportBody } from "../leads.js";
-import { db, state, h, q, today, fmtDate, fmtUsd, options, pageHead, toast, errText, isAdmin, can, loadPeople, memberName, modal, withBusy, confirmBox } from "../core.js";
+import { dropOnbCache, db, state, h, q, today, fmtDate, fmtUsd, options, pageHead, toast, errText, isAdmin, can, loadPeople, memberName, modal, withBusy, confirmBox } from "../core.js";
 
 let ctx;
 
@@ -263,6 +263,7 @@ async function save() {
     if (!did) { msg.className = "msg error"; msg.textContent = "Write what you did today."; return; }
     body = { did_today: did, problems_faced: main.querySelector("#faced").value.trim(), problems_solved: main.querySelector("#solved").value.trim() };
   }
+  dropOnbCache();
   try {
     const payload = { member_id: ctx.memberId, report_date: ctx.date, ...body, submitted_at: ctx.report?.submitted_at || new Date().toISOString(), updated_at: new Date().toISOString() };
     let report;

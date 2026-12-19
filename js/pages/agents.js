@@ -12,7 +12,7 @@ const loadCols = () => { try { const c = JSON.parse(localStorage.getItem(COLS_KE
 
 export async function render(main) {
   const me = state.member, all = can("see_agents");
-  const [P, rows] = await Promise.all([loadPeople(), fetchAll(() => db.from("agents").select("*,onboardings(fd_date)").order("created_at", { ascending: false }))]);
+  const [P, rows] = await Promise.all([loadPeople(), fetchAll(() => db.from("agents").select("*,onboardings(fd_date)").order("created_at", { ascending: false }).order("player_id"))]);
   const who = (a) => (a.member_id && P.memById[a.member_id] && memberName(P.memById[a.member_id], P)) || (a.employee_id && P.empById[a.employee_id]?.name_en) || a.manager_in_form || "–";
   const dateOf = (a) => a.onboardings?.fd_date || a.agent_date || a.created_at.slice(0, 10);
   // newest first; same day: newest added first
