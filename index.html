@@ -95,6 +95,10 @@
   html[data-theme=light] input:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0 1000px #fff inset, 0 0 0 3px rgba(245,179,1,.15); box-shadow: 0 0 0 1000px #fff inset, 0 0 0 3px rgba(245,179,1,.15); }
   input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(245, 179, 1, 0.15); }
   input.invalid, input.invalid:focus { border-color: var(--error); box-shadow: 0 0 0 3px rgba(255, 107, 94, 0.12); }
+  #verify.by-link .vf-code-only, #verify:not(.by-link) .vf-link-only { display: none; }
+  .vf-link-only { line-height: 1.55; }
+  #verify.by-link .hint { text-align: center; }
+  .mail-ico { font-size: 38px; line-height: 1; color: var(--gold); margin-bottom: 6px; }
   input.code { font-size: 26px; letter-spacing: 10px; text-align: center; font-variant-numeric: tabular-nums; }
   .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
   .submit {
@@ -255,20 +259,23 @@
       <div class="msg" role="alert"></div>
     </form>
 
-    <!-- Enter the code from the email -->
+    <!-- After sign-up: confirm by link. Password reset: enter the code. -->
     <form id="verify" class="view" novalidate>
       <div class="center">
+        <div class="mail-ico" aria-hidden="true">✉</div>
         <h2>Check your inbox</h2>
-        <p class="muted">We sent an email to <strong id="vf-email"></strong>.<br>
-          Click the link in it, or enter the code below
-          <span id="vf-purpose">to activate your account</span>.</p>
+        <p class="muted">We sent an email to <strong id="vf-email"></strong>.</p>
+        <p class="vf-link-only">Open it and click <b>Confirm my account</b> to activate your account. Then you can sign in.</p>
+        <p class="muted vf-code-only">Enter the code from the email below <span id="vf-purpose">to reset your password</span>.</p>
       </div>
-      <label for="vf-code">Confirmation code</label>
-      <input id="vf-code" class="code" inputmode="numeric" autocomplete="one-time-code"
-             maxlength="10" placeholder="123456" required>
-      <div class="hint">Can't find it? Check your spam folder. The code expires after a while.</div>
-      <button class="submit" type="submit">Confirm</button>
-      <button class="link" type="button" id="vf-resend">Send a new code</button>
+      <div class="vf-code-only">
+        <label for="vf-code">Code from the email</label>
+        <input id="vf-code" class="code" inputmode="numeric" autocomplete="one-time-code"
+               maxlength="10" placeholder="123456">
+      </div>
+      <div class="hint">Can't find it? Check your spam folder. <span class="vf-link-only">The link works once and expires after a while.</span><span class="vf-code-only">The code expires after a while.</span></div>
+      <button class="submit vf-code-only" type="submit">Confirm</button>
+      <button class="link" type="button" id="vf-resend">Send the email again</button>
       <button class="link" type="button" data-goto="signin">Back to sign in</button>
       <div class="msg" role="alert"></div>
     </form>
@@ -406,7 +413,7 @@
       const { error } = await db.auth.signInWithPassword({ email, password: pass });
       if (error && /email not confirmed/i.test(error.message)) {
         openVerify(email, "signup");
-        return show($("verify"), "Your email isn't confirmed yet. Enter the code we emailed you, or send a new one.", "error");
+        return show($("verify"), "Your email isn't confirmed yet. Click the link in the email we sent you, or send it again.", "error");
       }
       if (error) return show(form, friendlyAuthError(error), "error");
       form.reset();
@@ -453,10 +460,10 @@
   function openVerify(email, type) {
     pending = { email, type };
     $("vf-email").textContent = email;
-    $("vf-purpose").textContent = type === "recovery" ? "to reset your password" : "to activate your account";
+    $("verify").classList.toggle("by-link", type === "signup");
     $("vf-code").value = "";
     showView("verify");
-    $("vf-code").focus();
+    if (type !== "signup") $("vf-code").focus();
   }
 
   $("vf-code").addEventListener("input", e => { e.target.value = e.target.value.replace(/\D/g, ""); });
@@ -464,6 +471,7 @@
   $("verify").addEventListener("submit", e => {
     e.preventDefault();
     const form = e.target;
+    if (pending.type === "signup") return; // sign-up is confirmed by the link in the email
     const token = $("vf-code").value.trim();
     if (!/^\d{6,10}$/.test(token)) return show(form, "Enter the code from the email (digits only).", "error");
 
@@ -512,6 +520,11 @@
         if (session && !recovering && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) renderSignedIn();
         if (event === "USER_UPDATED") recovering = false;
       }, 0);
+    });
+
+    // Confirm link opened in another tab: that tab saves the session; follow it here.
+    window.addEventListener("storage", (e) => {
+      if (e.key && e.key.startsWith("sb-") && e.newValue && $("verify").classList.contains("by-link")) renderSignedIn();
     });
 
     // Show errors from expired/invalid email links
