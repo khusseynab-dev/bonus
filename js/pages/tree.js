@@ -40,7 +40,7 @@ export async function render(main, params) {
   const people = nodes.filter((n) => n.kind === "person");
   const counts = {}; people.forEach((n) => { const b = bucketOf(n); counts[b] = (counts[b] || 0) + 1; });
 
-  main.innerHTML = pageHead("MENA Tree", "Click a Telegram to open it · Ctrl + scroll to zoom",
+  main.innerHTML = pageHead("MENA Tree", "Scroll to zoom · drag an empty space to move around · click a Telegram to open it",
     `${editor ? `<button class="btn ${S.edit ? "" : "ghost"} sm" id="editMode">${S.edit ? "✓ Editing" : "✎ Edit tree"}</button><a class="btn plain sm" href="#/tree-history">History</a>` : ""}`) + warn +
     `<div class="tree-tools no-print">
       <input id="ts" placeholder="Search name, role, team or @telegram" style="max-width:320px">
@@ -48,7 +48,7 @@ export async function render(main, params) {
       <button class="btn plain sm" id="fit">Fit to screen</button><button class="btn plain sm" id="exp">Expand all</button><button class="btn plain sm" id="col">Collapse teams</button>
       <button class="btn plain sm" id="prt">Print / PDF</button>
       ${S.edit ? `<button class="btn sm" id="addRoot">+ Top-level box</button>` : ""}
-      ${S.noAccount ? `<label class="check" style="font-size:13px"><input type="checkbox" id="showWarn"> Mark people without a Hive account</label>` : ""}
+      ${S.noAccount ? `<label class="switch" title="Highlight people in the tree who have no active Hive account"><input type="checkbox" id="showWarn" role="switch"${S.showWarn ? " checked" : ""}><span class="sw-track"><span class="sw-knob"></span></span><span class="sw-label">Mark people without a Hive account</span><span class="sw-count">${S.noAccount.size}</span></label>` : ""}
     </div>
     <div class="tree-stats no-print"><button class="stat" data-b=""><b>${people.length}</b><small>Total people</small></button>
       ${[...BUCKETS.map((b) => b[0]), "Other"].filter((b) => counts[b]).map((b) => `<button class="stat" data-b="${b}"><b>${counts[b]}</b><small>${b}</small></button>`).join("")}
@@ -88,7 +88,15 @@ function draw() {
   S.main.querySelector("#cv").style.transform = `scale(${S.zoom})`;
   bindCards();
 }
-function setZoom(z) { S.zoom = Math.max(0.2, Math.min(2, z)); S.main.querySelector("#cv").style.transform = `scale(${S.zoom})`; }
+// Zoom; with a point (px inside the viewport) the spot under the mouse stays in place
+function setZoom(z, at) {
+  const vp = S.main.querySelector("#vp"), old = S.zoom;
+  S.zoom = Math.max(0.2, Math.min(2, z));
+  S.main.querySelector("#cv").style.transform = `scale(${S.zoom})`;
+  const p = at || { x: vp.clientWidth / 2, y: vp.clientHeight / 2 }, k = S.zoom / old;
+  vp.scrollLeft = (vp.scrollLeft + p.x) * k - p.x;
+  vp.scrollTop = (vp.scrollTop + p.y) * k - p.y;
+}
 function fit() {
   const vp = S.main.querySelector("#vp"), cv = S.main.querySelector("#cv");
   const w = cv.scrollWidth, hgt = cv.scrollHeight;
@@ -108,7 +116,24 @@ function bind() {
   $("#exp").onclick = () => { S.collapsed.clear(); draw(); };
   $("#col").onclick = () => { S.nodes.forEach((n) => depth(n) >= 1 && S.kids[n.id] && S.collapsed.add(n.id)); draw(); fit(); };
   $("#prt").onclick = () => { const old = new Set(S.collapsed); S.collapsed.clear(); setZoom(1); draw(); setTimeout(() => { window.print(); S.collapsed = old; draw(); }, 100); };
-  $("#vp").addEventListener("wheel", (e) => { if (e.ctrlKey) { e.preventDefault(); setZoom(S.zoom - Math.sign(e.deltaY) * 0.08); } }, { passive: false });
+  // Mouse wheel zooms toward the mouse (Shift + wheel scrolls sideways)
+  const vp = $("#vp");
+  vp.addEventListener("wheel", (e) => {
+    if (e.shiftKey) return;
+    e.preventDefault();
+    const r = vp.getBoundingClientRect(), step = Math.min(0.25, Math.abs(e.deltaY) / 600 || 0.1);
+    setZoom(S.zoom * (e.deltaY > 0 ? 1 - step : 1 + step), { x: e.clientX - r.left, y: e.clientY - r.top });
+  }, { passive: false });
+  // Drag empty space to move the tree
+  let pan = null;
+  vp.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse" || e.button !== 0 || e.target.closest(".pc, button, a, input, select, textarea")) return;
+    pan = { x: e.clientX, y: e.clientY, l: vp.scrollLeft, t: vp.scrollTop, id: e.pointerId };
+    vp.setPointerCapture(e.pointerId); vp.classList.add("panning"); e.preventDefault();
+  });
+  vp.addEventListener("pointermove", (e) => { if (!pan) return; vp.scrollLeft = pan.l - (e.clientX - pan.x); vp.scrollTop = pan.t - (e.clientY - pan.y); });
+  const endPan = () => { if (!pan) return; try { vp.releasePointerCapture(pan.id); } catch {} pan = null; vp.classList.remove("panning"); };
+  vp.addEventListener("pointerup", endPan); vp.addEventListener("pointercancel", endPan);
   $("#showWarn") && ($("#showWarn").onchange = (e) => { S.showWarn = e.target.checked; draw(); });
   $("#editMode") && ($("#editMode").onclick = () => { S.edit = !S.edit; S.params.set("keep", "1"); render(S.main, S.params); });
   $("#addRoot") && ($("#addRoot").onclick = () => editNode(null, null));
