@@ -45,7 +45,7 @@ export async function render(main) {
 
   function open(x) {
     if (!x) return;
-    const a = x.a, edit = a.member_id === me.id || can("edit_reports"), del = can("delete_records");
+    const a = x.a, edit = a.member_id === me.id || (a.employee_id && a.employee_id === me.employee_id) || can("edit_reports"), del = can("delete_records");
     const extra = a.extra && Object.keys(a.extra).length ? `<h3 style="margin:16px 0 6px;font-size:13px" class="muted">Other lines in the form</h3>${Object.entries(a.extra).map(([k, v]) => `<div><span class="muted">${h(k)}:</span> ${h(v)}</div>`).join("")}` : "";
     const { el, close } = modal(`Agent · ${a.player_id}`, `<p class="muted" style="margin-top:0">${h(fmtDate(x.d))} · brought by ${h(x.w)}</p>
       <div class="form-grid" style="grid-template-columns:1fr 1fr">
