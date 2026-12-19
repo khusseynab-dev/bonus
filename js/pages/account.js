@@ -1,4 +1,4 @@
-import { db, state, h, q, pageHead, canEditEmployees, toast, errText, normTg, tgLink, ROLE_LABEL, fmtDate, confirmBox } from "../core.js";
+import { db, state, h, q, pageHead, canEditEmployees, toast, errText, normTg, tgLink, ROLE_LABEL, titleOf, fmtDate, confirmBox } from "../core.js";
 
 // Work TG editor, also used on Employee records
 export async function tgEditor(container, employeeId, { canEdit = true } = {}) {
@@ -44,7 +44,7 @@ export async function render(main) {
         <p class="muted" style="font-size:12.5px">They appear on your card in the MENA Tree.</p>
       </div>
       <div class="card"><h3>Role and access</h3><div class="form-grid" style="grid-template-columns:1fr 1fr">
-        ${ro("Department", m.department?.name)}${ro("Role", ROLE_LABEL[m.role])}${ro("Group", m.group?.name)}
+        ${ro("Department", m.department?.name)}${ro("Job title", titleOf(m))}${ro("Group", m.group?.name)}
         ${ro("Countries", countries.map((c) => L.countryById[c.country_id]?.name).filter(Boolean).join(", "))}
         ${ro("Start date", m.start_date && fmtDate(m.start_date))}${ro("Probation until", m.probation_end && fmtDate(m.probation_end))}</div>
         <div style="margin-top:14px">${perms.length ? perms.map((p) => `<span class="pill gold">${p}</span>`).join(" ") : `<span class="muted" style="font-size:13px">No extra permissions</span>`}</div>

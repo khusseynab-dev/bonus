@@ -1,3 +1,4 @@
+import { titleOf } from "../core.js";
 import { db, state, h, q, today, addDays, monthStart, fmtNum, fmtDate, fmtUsd, pageHead, barChart, loadPeople, loadOnboardings, onbView, memberName, seesAll, isGroupLead, fillsReports, ROLE_LABEL } from "../core.js";
 
 export async function render(main) {
@@ -13,7 +14,7 @@ export async function render(main) {
   const mine = (x) => x.o.member_id === m.id || (m.employee_id && x.o.employee_id === m.employee_id);
   const reported = new Set(reports.filter((r) => r.submitted_at).map((r) => r.member_id + "|" + r.report_date));
 
-  let html = pageHead(`Hello, ${name}`, `${h(ROLE_LABEL[m.role] || "")}${m.group ? " · " + h(m.group.name) : ""} · ${new Date().toLocaleDateString("en-GB", { weekday: "long" })} ${fmtDate(t)}`,
+  let html = pageHead(`Hello, ${name}`, `${h(titleOf(m))}${m.group ? " · " + h(m.group.name) : ""} · ${new Date().toLocaleDateString("en-GB", { weekday: "long" })} ${fmtDate(t)}`,
     fillsReports() ? `<a class="btn" href="#/report">Fill today's report</a>` : `<a class="btn" href="#/dashboard">Open dashboard</a>`);
 
   // ---------- personal block ----------

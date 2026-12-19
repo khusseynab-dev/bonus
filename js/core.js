@@ -54,6 +54,8 @@ export const monthStart = (iso) => iso.slice(0, 8) + "01";
 // ---------- roles ----------
 export const ROLE_LABEL = { employee: "Sales manager", group_lead: "Group lead", team_lead: "Team lead", reporter: "Data reporter", head: "Head", admin: "Admin" };
 export const role = () => state.member?.role;
+// What people see: the job title if set, else the role name
+export const titleOf = (m) => (m && (state.lists.jobTitleById?.[m.title_id]?.name || ROLE_LABEL[m.role])) || "";
 export const isAdmin = () => role() === "admin";
 export const seesAll = () => ["team_lead", "reporter", "head", "admin"].includes(role());
 export const isHR = () => ["head", "admin"].includes(role()) || !!state.member?.can_edit_employees;
@@ -93,9 +95,11 @@ export async function loadLists(force = false) {
   ]);
   const scope = await db.from("scope_names").select("*");   // missing table (SQL v4 not run yet) → switch hidden
   const scopeNames = scope.error ? null : Object.fromEntries(scope.data.map((x) => [x.name, x]));
+  const jt = await db.from("job_titles").select("*").order("sort");   // missing table (SQL v7 not run yet) → roles shown instead
+  const jobTitles = jt.error ? null : jt.data;
   const by = (arr) => Object.fromEntries(arr.map((x) => [x.id, x]));
   Object.assign(state.lists, {
-    loaded: true, regions, countries, sources, methods, projects, groups, departments, scopeNames,
+    loaded: true, regions, countries, sources, methods, projects, groups, departments, scopeNames, jobTitles, jobTitleById: by(jobTitles || []),
     regionById: by(regions), countryById: by(countries), sourceById: by(sources),
     methodById: by(methods), projectById: by(projects), groupById: by(groups), departmentById: by(departments),
   });
@@ -251,7 +255,7 @@ export async function loadPeople(force = false) {
   if (peopleCache && !force) return peopleCache;
   const [employees, members] = await Promise.all([
     fetchAll(() => db.from("employees").select("id,name_en,reddy_id,pc_login,mailbox,active").order("name_en")),
-    fetchAll(() => db.from("members").select("id,email,full_name,status,role,group_id,employee_id,department_id,start_date,probation_end,can_edit_tree,can_edit_employees,created_at").order("full_name")),
+    fetchAll(() => db.from("members").select("id,email,full_name,status,role,group_id,employee_id,department_id,start_date,probation_end,can_edit_tree,can_edit_employees,created_at" + (state.lists.jobTitles ? ",title_id" : "")).order("full_name")),
   ]);
   const empById = Object.fromEntries(employees.map((e) => [e.id, e]));
   const memById = Object.fromEntries(members.map((m) => [m.id, m]));

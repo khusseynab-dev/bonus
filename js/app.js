@@ -1,4 +1,4 @@
-import { db, state, h, $, initials, ROLE_LABEL, isAdmin, seesAll, isHR, isGroupLead, inTreeDept, canEditTree, fillsReports, loadLists, errText } from "./core.js";
+import { db, state, h, $, initials, ROLE_LABEL, titleOf, isAdmin, seesAll, isHR, isGroupLead, inTreeDept, canEditTree, fillsReports, loadLists, errText } from "./core.js";
 
 const ICON = {
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -83,7 +83,7 @@ function buildNav() {
   const m = state.member;
   const name = m.employee?.name_en || m.full_name || m.email;
   $("#meName").textContent = name;
-  $("#meRole").textContent = [ROLE_LABEL[m.role] || "Member", m.group?.name].filter(Boolean).join(" · ");
+  $("#meRole").textContent = [titleOf(m) || "Member", m.group?.name].filter(Boolean).join(" · ");
   $("#meAv").textContent = initials(name);
 }
 

@@ -13,6 +13,8 @@ const T = () => {
       note: "Employees and group leads only see the tree from this box down. Team leads, reporters, heads and admin see the whole tree." },
     scope_names: { label: "Sales scope", key: "name", order: "name", cols: [["name", "Manager name (as shown in Hive)"], ["in_sales", "Sales team", "bool"], ["sales_until", "Sales team until (dd/mm/yyyy, optional)", "date"], ["note", "Note"]],
       note: "Dashboard switch “Sales team only / Whole department”. Ticked = counts in Sales team only (up to the end date, if set). Unticked = Whole department only. Names not listed count as Sales only if linked to an employee." },
+    job_titles: { label: "Job titles", order: "sort", cols: [["name", "Job title"], ["active", "Active", "bool"], ["sort", "Order", "int"]],
+      note: "What people see under their name (sidebar, Home, Members). It does not change what they can do: that is the access level on the Members page." },
     history_aliases: { label: "Old-data names", key: "alias", order: "alias", cols: [["alias", "Name in old sheet"], ["employee_id", "Employee", "select", null]], note: "Links the SM names in imported old data to employees, so each person sees the first deposits they brought." },
   };
 };
@@ -24,6 +26,7 @@ export async function render(main, params) {
     delete tables.scope_names;
     tables.countries.cols = tables.countries.cols.filter((c) => c[0] !== "whole_dept_only");
   }
+  if (!state.lists.jobTitles) delete tables.job_titles;   // SQL v7 not run yet
   const cfg = tables[tab];
   const P = await loadPeople(true);
   if (tab === "groups") cfg.cols[3][3] = P.members.filter((m) => m.status === "active").map((m) => ({ id: m.id, name: memberName(m, P) }));

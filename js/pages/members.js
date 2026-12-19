@@ -1,4 +1,4 @@
-import { db, state, h, q, pageHead, loadPeople, memberName, ROLE_LABEL, options, modal, toast, errText, isAdmin, canEditEmployees, fmtDate, withBusy } from "../core.js";
+import { db, state, h, q, pageHead, loadPeople, memberName, ROLE_LABEL, titleOf, options, modal, toast, errText, isAdmin, canEditEmployees, fmtDate, withBusy } from "../core.js";
 
 export async function render(main, params) {
   const L = state.lists;
@@ -17,12 +17,12 @@ export async function render(main, params) {
 
   main.innerHTML = pageHead("Members", "Approve accounts, set role, group and permissions", `<input id="mf" placeholder="Filter…" style="width:220px">`) +
     `<div class="tabs">${Object.entries(tabs).map(([k, [lbl, fn]]) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}">${lbl} (${P.members.filter(fn).length})</button>`).join("")}</div>
-    <div class="card"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Mailbox</th><th>Employee link</th><th>Role</th><th>Group</th><th>Status</th><th>Extra</th><th></th></tr></thead><tbody id="mt">
+    <div class="card"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Mailbox</th><th>Employee link</th><th>Job title</th><th>Access</th><th>Group</th><th>Status</th><th>Extra</th><th></th></tr></thead><tbody id="mt">
     ${list.map((m) => `<tr data-s="${h((memberName(m, P) + " " + m.email).toLowerCase())}"><td><b>${h(memberName(m, P))}</b></td><td class="muted">${h(m.email)}</td>
       <td>${m.employee_id ? `<span class="pill ok">${h(P.empById[m.employee_id]?.pc_login || "linked")}</span>` : `<span class="pill warn">Not linked</span>`}</td>
-      <td>${h(ROLE_LABEL[m.role] || "–")}</td><td>${h(L.groupById[m.group_id]?.name || "–")}</td><td>${statusPill(m.status)}</td>
+      <td>${h(L.jobTitleById?.[m.title_id]?.name || "–")}</td><td class="muted">${h(ROLE_LABEL[m.role] || "–")}</td><td>${h(L.groupById[m.group_id]?.name || "–")}</td><td>${statusPill(m.status)}</td>
       <td>${[m.can_edit_tree && "🌳", m.can_edit_employees && "🗂"].filter(Boolean).join(" ")}</td>
-      <td><button class="btn ${m.status === "pending" ? "" : "plain"} sm" data-edit="${m.id}">${m.status === "pending" ? "Review" : "Edit"}</button></td></tr>`).join("") || `<tr><td colspan="8" class="empty">Nobody here</td></tr>`}
+      <td><button class="btn ${m.status === "pending" ? "" : "plain"} sm" data-edit="${m.id}">${m.status === "pending" ? "Review" : "Edit"}</button></td></tr>`).join("") || `<tr><td colspan="9" class="empty">Nobody here</td></tr>`}
     </tbody></table></div></div>
     ${noAccount.length ? `<div class="card" style="margin-top:16px"><h3>Employees without a Hive account (${noAccount.length})</h3><p class="muted" style="font-size:13px;margin-top:-6px">They link automatically when they sign up with &lt;PC login&gt;@mailbox366.com.</p>
       <div class="row">${noAccount.map((e) => `<span class="pill mute" title="${h(e.mailbox || "")}">${h(e.name_en)}</span>`).join("")}</div></div>` : ""}`;
@@ -50,7 +50,8 @@ async function editMember(m, P, done) {
         ${!m.employee_id && guess ? `<small class="gold-t">Suggested: ${h(guess.name_en)}</small>` : ""}
         ${!m.employee_id && !guess && canEditEmployees() ? `<button type="button" class="btn ghost sm" id="mkEmp" style="margin-top:6px">+ Create employee record</button>` : ""}</div>
       <div class="field"><label>Department</label><select name="department_id" ${dis}>${options(L.departments, m.department_id || L.departments[0]?.id, { empty: "–" })}</select></div>
-      <div class="field"><label>Role</label><select name="role" ${dis}><option value="">–</option>${Object.entries(ROLE_LABEL).map(([k, v]) => `<option value="${k}" ${m.role === k ? "selected" : ""}>${v}</option>`).join("")}</select></div>
+      ${L.jobTitles ? `<div class="field"><label>Job title (what people see)</label><select name="title_id" ${dis}>${options(L.jobTitles, m.title_id, { empty: "– same as access –" })}</select></div>` : ""}
+      <div class="field"><label>Access level (what they can do)</label><select name="role" ${dis}><option value="">–</option>${Object.entries(ROLE_LABEL).map(([k, v]) => `<option value="${k}" ${m.role === k ? "selected" : ""}>${v}</option>`).join("")}</select></div>
       <div class="field"><label>Group</label><select name="group_id" ${dis}>${options(L.groups, m.group_id, { empty: "No group" })}</select></div>
       <div class="field"><label>Start date</label><input type="date" name="start_date" value="${m.start_date || ""}" ${dis}></div>
       <div class="field"><label>Probation until</label><input type="date" name="probation_end" value="${m.probation_end || ""}" ${dis}></div>
@@ -94,6 +95,7 @@ async function editMember(m, P, done) {
       start_date: f("start_date").value || null, probation_end: f("probation_end").value || null,
       can_edit_tree: f("can_edit_tree").checked, can_edit_employees: f("can_edit_employees").checked,
     });
+    if (admin && f("title_id")) upd.title_id = +f("title_id").value || null;
     if (b.dataset.st) upd.status = b.dataset.st;
     const msg = el.querySelector("#mm");
     if (upd.status === "active" && (!upd.role || !upd.department_id)) { msg.className = "msg error"; msg.textContent = "Choose a department and role before approving."; return; }

@@ -1,4 +1,4 @@
-import { db, state, h, q, pageHead, loadPeople, toast, errText, canEditEmployees, modal, withBusy, ROLE_LABEL } from "../core.js";
+import { db, state, h, q, pageHead, loadPeople, toast, errText, canEditEmployees, modal, withBusy, ROLE_LABEL, titleOf } from "../core.js";
 import { tgEditor } from "./account.js";
 
 const BASIC = [["name_en", "Employee name"], ["reddy_id", "Reddy ID"], ["pc_login", "Login (PC login)"]];
@@ -16,7 +16,7 @@ export async function render(main, params) {
     ${P.employees.map((e) => { const m = P.memByEmp[e.id]; return `<tr data-s="${h((e.name_en + " " + (e.pc_login || "") + " " + (e.reddy_id || "") + " " + (tgBy[e.id] || []).join(" ")).toLowerCase())}">
       <td><b>${h(e.name_en)}</b>${e.active ? "" : ` <span class="pill mute">inactive</span>`}</td><td>${h(e.reddy_id || "–")}</td><td class="muted">${h(e.mailbox || "–")}</td>
       <td>${(tgBy[e.id] || []).map((t) => `<span class="tg">${h(t)}</span>`).join("") || "–"}</td>
-      <td>${m ? `<span class="pill ${m.status === "active" ? "ok" : "warn"}">${h(ROLE_LABEL[m.role] || m.status)}</span>` : `<span class="pill mute">none</span>`}</td>
+      <td>${m ? `<span class="pill ${m.status === "active" ? "ok" : "warn"}">${h(titleOf(m) || m.status)}</span>` : `<span class="pill mute">none</span>`}</td>
       <td><button class="btn plain sm" data-e="${e.id}">Open</button></td></tr>`; }).join("")}
     </tbody></table></div></div>`;
   main.querySelector("#ef").oninput = (ev) => main.querySelectorAll("#et tr").forEach((tr) => tr.classList.toggle("hidden", !tr.dataset.s.includes(ev.target.value.toLowerCase())));
