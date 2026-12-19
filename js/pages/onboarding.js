@@ -1,4 +1,4 @@
-import { db, state, h, toast, errText, isAdmin, today, addDays, fmtDate, fmtUsd, isUnverified, pageHead, loadPeople, loadOnboardings, onbView, exportExcel, options } from "../core.js";
+import { db, state, h, toast, errText, isAdmin, can, today, addDays, fmtDate, fmtUsd, isUnverified, pageHead, loadPeople, loadOnboardings, onbView, exportExcel, options } from "../core.js";
 
 // Records table with its own search box and pages, so every record can be reached (not only the first page).
 const TABLES = new Map(); let tableSeq = 0;
@@ -17,7 +17,7 @@ function onbBody(id) {
   const list = q ? t.rows.filter(({ o, v }) => [o.player_id, o.contact, v.who, v.country, v.source, v.method, o.amount].some((x) => String(x || "").toLowerCase().replace(/^@/, "").includes(q))) : t.rows;
   if (!list.length) return `<div class="empty">Nothing matches “${h(t.q)}”</div>`;
   const pages = Math.ceil(list.length / t.size); t.page = Math.min(t.page, pages - 1);
-  const from = t.page * t.size, shown = list.slice(from, from + t.size), who = t.who, del = isAdmin();
+  const from = t.page * t.size, shown = list.slice(from, from + t.size), who = t.who, del = can("delete_records");
   const pager = pages > 1 ? `<div class="spread" style="margin-top:10px"><span class="muted" style="font-size:12.5px">Showing ${from + 1}–${from + shown.length} of ${list.length}</span>
     <div class="row"><button class="btn plain sm" data-pg="0" ${t.page ? "" : "disabled"}>« First</button><button class="btn plain sm" data-pg="${t.page - 1}" ${t.page ? "" : "disabled"}>‹ Previous</button>
     <span class="muted" style="font-size:13px;align-self:center">Page ${t.page + 1} of ${pages}</span>

@@ -1,15 +1,16 @@
 import { leadsGrid, wireLeadsGrid, readLeads, oldNotes, isSalesRole, reportBody } from "../leads.js";
-import { db, state, h, q, today, fmtDate, fmtUsd, options, pageHead, toast, errText, isAdmin, loadPeople, memberName, modal, withBusy, confirmBox } from "../core.js";
+import { db, state, h, q, today, fmtDate, fmtUsd, options, pageHead, toast, errText, isAdmin, can, loadPeople, memberName, modal, withBusy, confirmBox } from "../core.js";
 
 let ctx;
 
 export async function render(main, params) {
   const L = state.lists, me = state.member;
-  const date = (isAdmin() && params.get("date")) || today();
-  const memberId = (isAdmin() && params.get("member")) || me.id;
-  const P = isAdmin() ? await loadPeople() : null;
+  const boss = can("edit_reports");   // may open and edit anyone's report for any day
+  const date = (boss && params.get("date")) || today();
+  const memberId = (boss && params.get("member")) || me.id;
+  const P = boss ? await loadPeople() : null;
   const target = memberId === me.id ? me : P.memById[memberId];
-  const editable = isAdmin() || date === today();
+  const editable = boss || date === today();
   const sales = isSalesRole(target?.role);
 
   const [report] = await q(db.from("daily_reports").select("*").eq("member_id", memberId).eq("report_date", date));
@@ -17,10 +18,10 @@ export async function render(main, params) {
   const past = await q(db.from("daily_reports").select("id,report_date,submitted_at").eq("member_id", memberId).order("report_date", { ascending: false }).limit(31));
   ctx = { date, memberId, target, report, removed: [], editable, sales };
 
-  const adminBar = isAdmin() ? `<div class="card" style="margin-bottom:16px"><div class="filters" style="margin:0">
+  const adminBar = boss ? `<div class="card" style="margin-bottom:16px"><div class="filters" style="margin:0">
       <div class="field"><label>Person</label><select id="rpMember">${P.members.filter((x) => x.status === "active").map((x) => `<option value="${x.id}" ${x.id === memberId ? "selected" : ""}>${h(memberName(x, P))}</option>`).join("")}</select></div>
       <div class="field"><label>Date</label><input type="date" id="rpDate" value="${date}" max="${today()}"></div>
-      <button class="btn plain sm" id="rpGo">Open</button><span class="muted" style="font-size:12.5px">Admin: you can open and edit any person's report for any day.</span></div></div>` : "";
+      <button class="btn plain sm" id="rpGo">Open</button><span class="muted" style="font-size:12.5px">You can open and edit any person's report for any day.</span></div></div>` : "";
 
   main.innerHTML = pageHead("Daily report", `${h(fmtDate(date))}${target && target.id !== me.id ? " · " + h(target.full_name || target.email) : ""} · one report per day`,
     report?.submitted_at ? `<span class="pill ok">✓ Submitted ${new Date(report.submitted_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>` : `<span class="pill warn">Not submitted yet</span>`) +
@@ -139,7 +140,7 @@ async function save() {
       const rec = { fd_date: ctx.date, report_id: report.id, player_id: r.player_id, country_id: r.country_id, project_id: r.project_id, source_id: r.source_id, method_id: r.method_id, fd_usd: r.fd_usd, contact: r.contact };
       if (r.id) { const { error } = await db.from("onboardings").update(rec).eq("id", r.id); if (error) throw error; }
       else {
-        if (isAdmin()) Object.assign(rec, { member_id: ctx.memberId, employee_id: empId });
+        if (can("edit_reports")) Object.assign(rec, { member_id: ctx.memberId, employee_id: empId });
         const { data, error } = await db.from("onboardings").insert(rec).select("id").single();
         if (error) { r.tr.querySelector(".msg.warn").textContent = errText(error); throw error; }
         r.tr.dataset.id = data.id;
@@ -161,6 +162,6 @@ async function showPast(id) {
   const { el } = modal(`Report · ${fmtDate(r.report_date)}`, reportBody(r, ctx.target?.role) +
     `<h3 style="margin:18px 0 6px;font-size:13px" class="muted">Onboardings (${onbs.length})</h3>` +
     (onbs.length ? `<div class="table-wrap"><table><thead><tr><th>Player ID</th><th>Country</th><th>Project</th><th>Source</th><th class="n">FD USD</th></tr></thead><tbody>${onbs.map((o) => `<tr><td>${h(o.player_id)}</td><td>${h(L.countryById[o.country_id]?.name || "")}</td><td>${h(L.projectById[o.project_id]?.name || "")}</td><td>${h(L.sourceById[o.source_id]?.name || "")}</td><td class="n">${fmtUsd(o.fd_usd)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="muted">None</div>`) +
-    (r.report_date === today() || isAdmin() ? `<div class="row" style="margin-top:16px"><a class="btn sm" href="#/report${isAdmin() ? `?member=${r.member_id}&date=${r.report_date}` : ""}">Edit</a></div>` : `<p class="lock" style="margin-top:14px">🔒 Closed. Only an admin can change past days.</p>`));
+    (r.report_date === today() || can("edit_reports") ? `<div class="row" style="margin-top:16px"><a class="btn sm" href="#/report${can("edit_reports") ? `?member=${r.member_id}&date=${r.report_date}` : ""}">Edit</a></div>` : `<p class="lock" style="margin-top:14px">🔒 Closed. Only an admin can change past days.</p>`));
   el.querySelector("a.btn")?.addEventListener("click", () => document.querySelector(".modal-bg")?.remove());
 }

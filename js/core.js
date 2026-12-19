@@ -57,10 +57,31 @@ export const role = () => state.member?.role;
 // What people see: the job title if set, else the role name
 export const titleOf = (m) => (m && (state.lists.jobTitleById?.[m.title_id]?.name || ROLE_LABEL[m.role])) || "";
 export const isAdmin = () => role() === "admin";
-export const seesAll = () => ["team_lead", "reporter", "head", "admin"].includes(role());
-export const isHR = () => ["head", "admin"].includes(role()) || !!state.member?.can_edit_employees;
-export const canEditEmployees = () => isAdmin() || !!state.member?.can_edit_employees;
-export const canEditTree = () => isAdmin() || !!state.member?.can_edit_tree;
+// Permission switches (members.perms). Admins have all of them.
+export const PERMS = [
+  ["see_all", "See all Sales", "All reports, onboardings, Team page, Leads report, Dashboard whole team"],
+  ["see_hr", "See HR data", "Personal and HR fields in Employee records"],
+  ["edit_employees", "Edit employee records", "Names, Reddy IDs, logins and HR data"],
+  ["see_russian", "See Russian name", "The Name (Russian) field"],
+  ["edit_tree", "Edit MENA Tree", "Add, move and remove boxes"],
+  ["tree_history", "See tree history", "Who changed the tree, and undo"],
+  ["manage_members", "Manage members", "Approve or reject new accounts, set group, job title and access level"],
+  ["grant", "Give access", "Turn these switches on or off for others (only the ones they have)"],
+  ["delete_records", "Delete records", "The ✕ on onboarding records"],
+  ["edit_reports", "Edit any report", "Other people's reports and past days"],
+  ["export", "Export Excel", "Download buttons"],
+  ["settings", "Edit Settings", "Countries, sources, methods, groups, Sales scope, job titles"],
+];
+const hasPermsCol = () => Array.isArray(state.member?.perms);   // false until SQL v8 is run
+export const myPerms = () => state.member?.perms || [];
+export const hasPerm = (p) => isAdmin() || myPerms().includes(p);
+export const seesAll = () => hasPermsCol() ? hasPerm("see_all") : ["team_lead", "reporter", "head", "admin"].includes(role());
+export const isHR = () => hasPermsCol() ? hasPerm("see_hr") || hasPerm("edit_employees") : ["head", "admin"].includes(role()) || !!state.member?.can_edit_employees;
+export const canEditEmployees = () => hasPermsCol() ? hasPerm("edit_employees") : isAdmin() || !!state.member?.can_edit_employees;
+export const canEditTree = () => hasPermsCol() ? hasPerm("edit_tree") : isAdmin() || !!state.member?.can_edit_tree;
+export const can = (p) => hasPermsCol() ? hasPerm(p) : isAdmin();   // switches that used to be admin-only
+export const seesRussian = () => hasPermsCol() ? hasPerm("see_russian") : isHR();
+export const permsReady = hasPermsCol;
 export const isGroupLead = () => role() === "group_lead";
 export const inTreeDept = () => !!state.member?.department?.has_tree;
 export const fillsReports = () => ["employee", "group_lead"].includes(role()) || isAdmin();
@@ -255,7 +276,7 @@ export async function loadPeople(force = false) {
   if (peopleCache && !force) return peopleCache;
   const [employees, members] = await Promise.all([
     fetchAll(() => db.from("employees").select("id,name_en,reddy_id,pc_login,mailbox,active").order("name_en")),
-    fetchAll(() => db.from("members").select("id,email,full_name,status,role,group_id,employee_id,department_id,start_date,probation_end,can_edit_tree,can_edit_employees,created_at" + (state.lists.jobTitles ? ",title_id" : "")).order("full_name")),
+    fetchAll(() => db.from("members").select("id,email,full_name,status,role,group_id,employee_id,department_id,start_date,probation_end,can_edit_tree,can_edit_employees,created_at" + (state.lists.jobTitles ? ",title_id" : "") + (hasPermsCol() ? ",perms" : "")).order("full_name")),
   ]);
   const empById = Object.fromEntries(employees.map((e) => [e.id, e]));
   const memById = Object.fromEntries(members.map((m) => [m.id, m]));

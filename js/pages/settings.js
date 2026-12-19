@@ -1,4 +1,4 @@
-import { db, state, h, q, pageHead, toast, errText, loadLists, loadPeople, memberName, fetchAll } from "../core.js";
+import { db, state, h, q, pageHead, toast, errText, loadLists, loadPeople, memberName, fetchAll, PERMS, permsReady } from "../core.js";
 
 const T = () => {
   const L = state.lists;
@@ -13,7 +13,7 @@ const T = () => {
       note: "Employees and group leads only see the tree from this box down. Team leads, reporters, heads and admin see the whole tree." },
     scope_names: { label: "Sales scope", key: "name", order: "name", cols: [["name", "Manager name (as shown in Hive)"], ["in_sales", "Sales team", "bool"], ["sales_until", "Sales team until (dd/mm/yyyy, optional)", "date"], ["note", "Note"]],
       note: "Dashboard switch “Sales team only / Whole department”. Ticked = counts in Sales team only (up to the end date, if set). Unticked = Whole department only. Names not listed count as Sales only if linked to an employee." },
-    job_titles: { label: "Job titles", order: "sort", cols: [["name", "Job title"], ["active", "Active", "bool"], ["sort", "Order", "int"]],
+    job_titles: { label: "Job titles", order: "sort", cols: [["name", "Job title"], ...(permsReady() ? [["default_perms", "Default switches (given when someone gets this title)", "perms"]] : []), ["active", "Active", "bool"], ["sort", "Order", "int"]],
       note: "What people see under their name (sidebar, Home, Members). It does not change what they can do: that is the access level on the Members page." },
     history_aliases: { label: "Old-data names", key: "alias", order: "alias", cols: [["alias", "Name in old sheet"], ["employee_id", "Employee", "select", null]], note: "Links the SM names in imported old data to employees, so each person sees the first deposits they brought." },
   };
@@ -50,6 +50,7 @@ export async function render(main, params) {
     if (type === "bool") return `<input type="checkbox" name="${k}" ${v ? "checked" : ""}>`;
     if (type === "select") return `<select name="${k}"><option value="">–</option>${opts.map((o) => `<option value="${o.id}" ${String(o.id) === String(v) ? "selected" : ""}>${h(o.name)}</option>`).join("")}</select>`;
     if (type === "date") return `<input type="date" name="${k}" value="${h(v ?? "")}">`;
+    if (type === "perms") return `<div class="perm-mini" data-perms="${k}">${PERMS.map(([p, label, hint]) => `<label title="${h(hint)}"><input type="checkbox" value="${p}" ${(v || []).includes(p) ? "checked" : ""}>${h(label)}</label>`).join("")}</div>`;
     return `<input name="${k}" ${type === "int" ? 'type="number" min="0"' : ""} value="${h(v ?? "")}" ${k === key && r ? "readonly" : ""}>`;
   };
   main.innerHTML = pageHead("Settings", "Lists used in the forms. A new department can get its own lists without code.") +
@@ -63,6 +64,7 @@ export async function render(main, params) {
   main.querySelectorAll("[data-save]").forEach((b) => (b.onclick = async () => {
     const tr = b.closest("tr"), rec = {};
     for (const [k, , type] of cfg.cols) {
+      if (type === "perms") { rec[k] = [...tr.querySelectorAll(`[data-perms=${k}] input:checked`)].map((c) => c.value); continue; }
       const el = tr.querySelector(`[name=${k}]`);
       rec[k] = type === "bool" ? el.checked : type === "int" ? +el.value || 0 : type === "select" ? (el.value === "" ? null : (/member_id|root_id/.test(k) ? el.value : +el.value)) : type === "date" ? (el.value || null) : el.value.trim();
     }

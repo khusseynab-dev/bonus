@@ -1,4 +1,4 @@
-import { state, h, today, fmtNum, fmtUsd, pageHead, loadPeople, loadOnboardings, onbView, memberName, groupCount, barChart, stackedChart, hbars, exportExcel, monthKey, monthLabel, VERIFIED_FROM, inSalesTeam, seesAll, isGroupLead, options } from "../core.js";
+import { state, h, today, fmtNum, fmtUsd, pageHead, loadPeople, loadOnboardings, onbView, memberName, groupCount, barChart, stackedChart, hbars, exportExcel, monthKey, monthLabel, VERIFIED_FROM, inSalesTeam, seesAll, isGroupLead, options, can } from "../core.js";
 import { onbTable, onbExportRows } from "./onboarding.js";
 
 export async function render(main, params) {
@@ -12,7 +12,7 @@ export async function render(main, params) {
   const y = today().slice(0, 4);
   const defFrom = params.get("from") || (rows.length ? `${+y - 1}${today().slice(4, 8)}01` : "");
 
-  main.innerHTML = pageHead("Dashboard", `${scope} · live from daily reports and old data`, `<button class="btn ghost sm" id="exp">Export to Excel</button>`) +
+  main.innerHTML = pageHead("Dashboard", `${scope} · live from daily reports and old data`, can("export") ? `<button class="btn ghost sm" id="exp">Export to Excel</button>` : "") +
     `${hasScope ? `<div class="tabs" id="scope" style="margin-bottom:12px"><button data-s="sales" class="on">Sales team only</button><button data-s="all">Whole department</button></div>` : ""}
     <div class="card" style="margin-bottom:16px"><div class="filters" style="margin:0">
       <div class="field"><label>From</label><input type="date" id="f1" value="${defFrom}"></div>
@@ -80,7 +80,7 @@ export async function render(main, params) {
     main.querySelectorAll("#scope [data-s]").forEach((x) => x.classList.toggle("on", x === b)); draw();
   }));
   main.querySelector("#reset").onclick = () => { main.querySelectorAll(".filters select").forEach((s) => (s.value = "")); main.querySelector("#f1").value = defFrom; main.querySelector("#f2").value = today(); draw(); };
-  main.querySelector("#exp").onclick = () => {
+  if (main.querySelector("#exp")) main.querySelector("#exp").onclick = () => {
     const f = filtered();
     exportExcel(`hive-dashboard-${today()}.xlsx`, {
       Onboardings: onbExportRows(f),

@@ -1,4 +1,4 @@
-import { db, state, h, $, initials, ROLE_LABEL, titleOf, isAdmin, seesAll, isHR, isGroupLead, inTreeDept, canEditTree, fillsReports, loadLists, errText } from "./core.js";
+import { db, state, h, $, initials, ROLE_LABEL, titleOf, can, isAdmin, seesAll, isHR, isGroupLead, inTreeDept, canEditTree, canEditEmployees, fillsReports, loadLists, errText } from "./core.js";
 
 const ICON = {
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -19,17 +19,17 @@ const ICON = {
 const ROUTES = {
   home:       { label: "Home", icon: "home", show: () => true, load: () => import("./pages/home.js") },
   tree:       { label: "MENA Tree", icon: "tree", show: () => inTreeDept(), load: () => import("./pages/tree.js") },
-  "tree-history": { label: "Tree history", icon: "history", show: () => inTreeDept() && canEditTree(), load: () => import("./pages/treehistory.js"), hidden: true },
+  "tree-history": { label: "Tree history", icon: "history", show: () => inTreeDept() && can("tree_history"), load: () => import("./pages/treehistory.js"), hidden: true },
   dashboard:  { label: "Dashboard", icon: "chart", show: () => true, load: () => import("./pages/dashboard.js") },
   report:     { label: "Daily report", icon: "report", show: () => fillsReports(), load: () => import("./pages/report.js") },
   onboarding: { label: "My Onboarding", icon: "onb", show: () => fillsReports(), load: () => import("./pages/onboarding.js") },
   team:       { label: "Team", icon: "team", show: () => isGroupLead() || seesAll(), load: () => import("./pages/team.js") },
   search:     { label: "Search", icon: "search", show: () => true, load: () => import("./pages/search.js") },
   account:    { label: "My account", icon: "user", show: () => true, load: () => import("./pages/account.js") },
-  sep:        { sep: "Admin", show: () => isAdmin() || isHR() },
+  sep:        { sep: "Admin", show: () => isAdmin() || isHR() || can("manage_members") || can("grant") || can("settings") },
   hr:         { label: "Employee records", icon: "hr", show: () => isHR(), load: () => import("./pages/hr.js") },
-  members:    { label: "Members", icon: "members", show: () => isAdmin() || !!state.member?.can_edit_employees, load: () => import("./pages/members.js") },
-  settings:   { label: "Settings", icon: "settings", show: () => isAdmin(), load: () => import("./pages/settings.js") },
+  members:    { label: "Members", icon: "members", show: () => isAdmin() || canEditEmployees() || can("manage_members") || can("grant"), load: () => import("./pages/members.js") },
+  settings:   { label: "Settings", icon: "settings", show: () => can("settings"), load: () => import("./pages/settings.js") },
 };
 
 const main = $("#main");
