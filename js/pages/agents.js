@@ -34,7 +34,7 @@ export async function render(main) {
     main.querySelector("#atbl").innerHTML = r.length ? `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Player ID</th>${all ? "<th>Brought by</th>" : ""}${COLS.map(([, l]) => `<th>${l}</th>`).join("")}</tr></thead><tbody>
       ${r.slice(0, 300).map((x) => `<tr class="click" data-pid="${h(x.a.player_id)}" style="cursor:pointer"><td style="white-space:nowrap">${h(fmtDate(x.d))}</td><td><b>${h(x.a.player_id)}</b></td>${all ? `<td>${h(x.w)}</td>` : ""}${COLS.map(([k]) => `<td>${h(x.a[k] ?? "")}</td>`).join("")}</tr>`).join("")}
       </tbody></table></div>${r.length > 300 ? `<p class="muted" style="font-size:12.5px">Showing the first 300. Use the search or filters to find others.</p>` : ""}`
-      : `<div class="empty">${list.length ? "Nothing matches" : "No agents yet. Use “📋 Paste form” in the Daily report: the details land here when you save."}</div>`;
+      : `<div class="empty">${list.length ? "Nothing matches" : "No agents yet. Use “+ Add onboarding” in the Daily report: the details land here when you save."}</div>`;
   };
   main.querySelectorAll(".filters input,.filters select").forEach((el) => el.addEventListener("input", draw));
   main.querySelector("#atbl").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-pid]"); if (tr) open(list.find((x) => x.a.player_id === tr.dataset.pid)); });

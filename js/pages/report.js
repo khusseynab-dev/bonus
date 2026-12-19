@@ -48,11 +48,11 @@ export async function render(main, params) {
       </div>
     </div>
     <div class="card" style="margin-top:16px">
-      <div class="spread"><h3 style="margin:0">Onboardings today (first deposits)</h3>${editable ? `<div class="row"><button class="btn ghost sm" id="pasteForm" title="Paste the onboarding form from the Reddy chat">📋 Paste form</button><button class="btn ghost sm" id="addRow">+ Add onboarding</button></div>` : ""}</div>
+      <div class="spread"><h3 style="margin:0">Onboardings today (first deposits)</h3>${editable ? `<button class="btn ghost sm" id="pasteForm" title="Paste the onboarding form from the Reddy chat">+ Add onboarding</button>` : ""}</div>
       <div class="table-wrap" style="margin-top:12px"><table class="onb-table"><thead><tr>
         <th>Player ID</th><th>Country</th><th>Project</th><th>Source</th><th>FD method</th><th>FD USD</th><th>TG / WhatsApp</th><th></th></tr></thead>
         <tbody id="rows"></tbody></table></div>
-      <div id="onbEmpty" class="empty">No onboardings added.${editable ? " Click “+ Add onboarding”." : ""}</div>
+      <div id="onbEmpty" class="empty">No onboardings added.${editable ? " Click “+ Add onboarding” and paste the form from the Reddy chat." : ""}</div>
     </div>
     ${editable ? `<div class="row" style="margin-top:16px;justify-content:flex-end"><span class="msg" id="msg"></span><button class="btn" id="save">${report?.submitted_at ? "Save changes" : "Submit report"}</button></div>` : ""}`;
 
@@ -60,7 +60,6 @@ export async function render(main, params) {
   onbs.forEach((o) => addRow(o));
   syncEmpty();
 
-  main.querySelector("#addRow")?.addEventListener("click", () => { addRow(); syncEmpty(); main.querySelector("#rows tr:last-child input")?.focus(); });
   main.querySelector("#pasteForm")?.addEventListener("click", pasteForms);
   main.querySelector("#save")?.addEventListener("click", (e) => withBusy(e.target, save));
   main.querySelector("#rpGo")?.addEventListener("click", () => { location.hash = `#/report?member=${main.querySelector("#rpMember").value}&date=${main.querySelector("#rpDate").value}`; });
@@ -69,7 +68,7 @@ export async function render(main, params) {
   async function pasteForms() {
     const PP = P || await loadPeople(), emp = target?.employee_id ? PP.empById[target.employee_id] : null;
     const who = { full_name: target?.full_name, email: target?.email, emp_name: emp?.name_en, reddy_login: [emp?.pc_login, emp?.mailbox].filter(Boolean).join(" ") };
-    const { el, close } = modal("Paste onboarding form", `<p class="muted" style="margin-top:0">Copy the whole form from the Reddy chat and paste it here. You can paste several forms at once.
+    const { el, close } = modal("Add onboarding", `<p class="muted" style="margin-top:0">Copy the whole form from the Reddy chat and paste it here. You can paste several forms at once.
       Player ID, country, project, source and Telegram/WhatsApp fill the onboarding row; the rest goes to the <b>Agents</b> tab when you save the report.</p>
       <textarea id="pf" rows="10" placeholder="Project:Melbet\nSource:Cold Lead\nPlayer's Account ID:…"></textarea>
       <div id="pfPrev" style="margin-top:12px"></div>
