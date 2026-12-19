@@ -7,13 +7,13 @@ export async function render(main) {
   const me = state.member, all = can("see_agents");
   const [P, rows] = await Promise.all([loadPeople(), fetchAll(() => db.from("agents").select("*,onboardings(fd_date)").order("created_at", { ascending: false }))]);
   const who = (a) => memberName(P.memById[a.member_id], P) || (a.employee_id && P.empById[a.employee_id]?.name_en) || a.manager_in_form || "–";
-  const dateOf = (a) => a.onboardings?.fd_date || a.created_at.slice(0, 10);
+  const dateOf = (a) => a.onboardings?.fd_date || a.agent_date || a.created_at.slice(0, 10);
   const list = rows.map((a) => ({ a, d: dateOf(a), w: who(a) }));
   const managers = [...new Set(list.map((x) => x.w))].sort();
   const countries = [...new Set(list.map((x) => x.a.country).filter(Boolean))].sort();
   const months = [...new Set(list.map((x) => x.d.slice(0, 7)))].sort().reverse();
 
-  main.innerHTML = pageHead("Agents", all ? "Details from the onboarding forms. Visible only to the person who brought the agent and to people with the “See agent details” switch." : "Details of the agents you brought (from the onboarding forms you pasted)",
+  main.innerHTML = pageHead("Agents", all ? "Details from the onboarding forms. Visible only to the person who brought the agent and to people with the “See agent details” switch." : "Your agents onboarded in the last 2 months. Older agents are kept, but only people with the “See agent details” switch can open them.",
     can("export") ? `<button class="btn ghost sm" id="exp">Export to Excel</button>` : "") +
     `<div class="card"><div class="filters">
       <div class="field" style="flex:1"><label>Search</label><input id="aq" placeholder="Player ID, name, phone, @telegram, city…"></div>
