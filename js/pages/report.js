@@ -48,7 +48,7 @@ export async function render(main, params) {
     <div class="card" style="margin-top:16px">
       <div class="spread"><h3 style="margin:0">Onboardings today (first deposits)</h3>${editable ? `<button class="btn ghost sm" id="addRow">+ Add onboarding</button>` : ""}</div>
       <div class="table-wrap" style="margin-top:12px"><table class="onb-table"><thead><tr>
-        <th>Player ID</th><th>Country</th><th>Project</th><th>Source</th><th>FD method</th><th>Amount</th><th>FD USD</th><th>TG / WhatsApp</th><th></th></tr></thead>
+        <th>Player ID</th><th>Country</th><th>Project</th><th>Source</th><th>FD method</th><th>FD USD</th><th>TG / WhatsApp</th><th></th></tr></thead>
         <tbody id="rows"></tbody></table></div>
       <div id="onbEmpty" class="empty">No onboardings added.${editable ? " Click “+ Add onboarding”." : ""}</div>
     </div>
@@ -75,7 +75,6 @@ export async function render(main, params) {
       <td style="min-width:110px"><select name="project_id" ${ro}>${options(L.projects, o.project_id, { empty: "Project" })}</select></td>
       <td style="min-width:120px"><select name="source_id" ${ro}>${options(L.sources, o.source_id, { empty: "Source" })}</select></td>
       <td style="min-width:140px"><select name="method_id" ${ro}>${options(L.methods, o.method_id, { empty: "Method" })}</select></td>
-      <td style="min-width:100px"><input name="amount" value="${h(o.amount || "")}" placeholder="100 / 5000 EGP" maxlength="40" ${ro}></td>
       <td style="min-width:90px"><input name="fd_usd" type="number" min="0" step="0.01" value="${o.fd_usd ?? ""}" placeholder="USD" ${ro}></td>
       <td style="min-width:150px"><input name="contact" value="${h(o.contact || "")}" placeholder="@user or +20…" maxlength="80" ${ro}><div class="msg warn" style="font-size:12px;margin-top:4px"></div></td>
       <td>${editable ? `<button class="btn danger sm" title="Remove">✕</button>` : ""}</td>`;
@@ -108,7 +107,7 @@ async function save() {
   // validate rows
   const rows = [...main.querySelectorAll("#rows tr")].map((tr) => {
     const v = (n) => tr.querySelector(`[name=${n}]`).value.trim();
-    return { tr, id: tr.dataset.id ? +tr.dataset.id : null, player_id: v("player_id"), country_id: +v("country_id") || null, project_id: +v("project_id") || null, source_id: +v("source_id") || null, method_id: +v("method_id") || null, amount: v("amount") || null, fd_usd: v("fd_usd") === "" ? null : +v("fd_usd"), contact: v("contact") || null };
+    return { tr, id: tr.dataset.id ? +tr.dataset.id : null, player_id: v("player_id"), country_id: +v("country_id") || null, project_id: +v("project_id") || null, source_id: +v("source_id") || null, method_id: +v("method_id") || null, fd_usd: v("fd_usd") === "" ? null : +v("fd_usd"), contact: v("contact") || null };
   });
   const ids = new Set();
   for (const r of rows) {
@@ -137,7 +136,7 @@ async function save() {
     ctx.removed = [];
     const empId = ctx.target?.employee_id ?? null;
     for (const r of rows) {
-      const rec = { fd_date: ctx.date, report_id: report.id, player_id: r.player_id, country_id: r.country_id, project_id: r.project_id, source_id: r.source_id, method_id: r.method_id, amount: r.amount, fd_usd: r.fd_usd, contact: r.contact };
+      const rec = { fd_date: ctx.date, report_id: report.id, player_id: r.player_id, country_id: r.country_id, project_id: r.project_id, source_id: r.source_id, method_id: r.method_id, fd_usd: r.fd_usd, contact: r.contact };
       if (r.id) { const { error } = await db.from("onboardings").update(rec).eq("id", r.id); if (error) throw error; }
       else {
         if (isAdmin()) Object.assign(rec, { member_id: ctx.memberId, employee_id: empId });
