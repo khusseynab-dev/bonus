@@ -68,8 +68,7 @@ export async function render(main, params) {
   async function pasteForms() {
     const PP = P || await loadPeople(), emp = target?.employee_id ? PP.empById[target.employee_id] : null;
     const who = { full_name: target?.full_name, email: target?.email, emp_name: emp?.name_en, reddy_login: [emp?.pc_login, emp?.mailbox].filter(Boolean).join(" ") };
-    const { el, close } = modal("Add onboarding", `<p class="muted" style="margin-top:0">Copy the whole form from the Reddy chat and paste it here. You can paste several forms at once.
-      Player ID, country, project, source and Telegram/WhatsApp fill the onboarding row; the rest goes to the <b>Agents</b> tab when you save the report.</p>
+    const { el, close } = modal("Add onboarding", `<p class="muted" style="margin-top:0">Copy the whole form from the Reddy chat and paste it here.</p>
       <textarea id="pf" rows="10" placeholder="Project:Melbet\nSource:Cold Lead\nPlayer's Account ID:…"></textarea>
       <div id="pfPrev" style="margin-top:12px"></div>
       <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" id="pfAdd" disabled>Add to report</button></div>`);
