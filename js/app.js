@@ -112,7 +112,7 @@ async function route() {
 
 async function loadMember(uid) {
   const { data, error } = await db.from("members")
-    .select("*, employee:employees(*), group:groups!members_group_id_fkey(*), department:departments(*)")
+    .select("*, employee:employees!members_employee_id_fkey(*), group:groups!members_group_id_fkey(*), department:departments(*)")
     .eq("id", uid).maybeSingle();
   if (error) throw error;
   return data;

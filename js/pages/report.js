@@ -17,7 +17,11 @@ export async function render(main, params) {
   const [report] = await q(db.from("daily_reports").select("*").eq("member_id", memberId).eq("report_date", date));
   const onbs = report ? await q(db.from("onboardings").select("*").eq("report_id", report.id).order("id")) : [];
   const past = await q(db.from("daily_reports").select("id,report_date,submitted_at").eq("member_id", memberId).order("report_date", { ascending: false }).limit(31));
-  ctx = { date, memberId, target, report, removed: [], editable, sales };
+  const btOk = can("bt_agents");
+  const btRows = await q(db.from("agents").select("*").eq("kind", "bt").eq("member_id", memberId).eq("agent_date", date).order("created_at")).catch(() => []);
+  const favs = btOk ? new Set((await q(db.from("bt_favorites").select("employee_id")).catch(() => [])).map((f) => f.employee_id)) : new Set();
+  const PE = btOk || btRows.length ? (P || await loadPeople()) : null;
+  ctx = { date, memberId, target, report, removed: [], btRemoved: [], editable, sales };
 
   const adminBar = boss ? `<div class="card" style="margin-bottom:16px"><div class="filters" style="margin:0">
       <div class="field"><label>Person</label><select id="rpMember">${P.members.filter((x) => x.status === "active").map((x) => `<option value="${x.id}" ${x.id === memberId ? "selected" : ""}>${h(memberName(x, P))}</option>`).join("")}</select></div>
@@ -48,17 +52,26 @@ export async function render(main, params) {
       </div>
     </div>
     <div class="card" style="margin-top:16px">
-      <div class="spread"><h3 style="margin:0">Onboardings today (first deposits)</h3>${editable ? `<button class="btn ghost sm" id="pasteForm" title="Paste the onboarding form from the Reddy chat">+ Add onboarding</button>` : ""}</div>
+      <div class="spread"><h3 style="margin:0">Onboardings today (first deposits)</h3>${editable ? `<div class="row">${btOk ? `<button class="btn ghost sm" id="addBt" title="Add a BT agent">+ BT agent</button>` : ""}<button class="btn ghost sm" id="pasteForm" title="Paste the onboarding form from the Reddy chat">+ Add onboarding</button></div>` : ""}</div>
       <div class="table-wrap" style="margin-top:12px"><table class="onb-table"><thead><tr>
         <th>Player ID</th><th>Country</th><th>Project</th><th>Source</th><th>FD method</th><th>FD USD</th><th>TG / WhatsApp</th><th></th></tr></thead>
         <tbody id="rows"></tbody></table></div>
-      <div id="onbEmpty" class="empty">No onboardings added.${editable ? " Click “+ Add onboarding” and paste the form from the Reddy chat." : ""}</div>
+      <div id="onbEmptyMarker"></div><div id="onbEmpty" class="empty">No onboardings added.${editable ? " Click “+ Add onboarding” and paste the form from the Reddy chat." : ""}</div>
+    </div>
+    <div class="card${btRows.length || btOk ? "" : " hidden"}" id="btCard" style="margin-top:16px">
+      <div class="spread"><h3 style="margin:0">BT agents today</h3><span class="muted" style="font-size:12.5px">Saved to the Agents tab. Not counted as onboardings.</span></div>
+      <div class="table-wrap" style="margin-top:12px"><table class="onb-table bt-table"><thead><tr>
+        <th>Player ID</th><th>Source (lead from)</th><th>Full name</th><th>Country</th><th>E-mail</th><th>Phone</th><th>Document no.</th><th>Method</th><th>Wallet</th><th></th></tr></thead>
+        <tbody id="btRows"></tbody></table></div>
+      <div id="btEmpty" class="empty">No BT agents added.${editable && btOk ? " Click “+ BT agent”." : ""}</div>
     </div>
     ${editable ? `<div class="row" style="margin-top:16px;justify-content:flex-end"><span class="msg" id="msg"></span><button class="btn" id="save">${report?.submitted_at ? "Save changes" : "Submit report"}</button></div>` : ""}`;
 
   if (sales) wireLeadsGrid(main);
   onbs.forEach((o) => addRow(o));
   syncEmpty();
+  btRows.forEach((a) => addBt(a)); syncBt();
+  main.querySelector("#addBt")?.addEventListener("click", () => { addBt(); syncBt(); main.querySelector("#btRows tr:last-child input")?.focus(); });
 
   main.querySelector("#pasteForm")?.addEventListener("click", pasteForms);
   main.querySelector("#save")?.addEventListener("click", (e) => withBusy(e.target, save));
@@ -109,6 +122,37 @@ export async function render(main, params) {
       syncEmpty(); close();
       toast(n ? `Added ${n} onboarding${n > 1 ? "s" : ""}. Fill FD method and FD USD, then submit.` : "Details attached");
       main.querySelector("#rows td.need select, #rows td.need input")?.focus();
+    });
+  }
+
+  function syncBt() { main.querySelector("#btEmpty").classList.toggle("hidden", main.querySelectorAll("#btRows tr").length > 0); }
+  function srcOptions(sel) {
+    const emps = PE.employees.filter((e) => e.active || e.id === sel), fav = emps.filter((e) => favs.has(e.id));
+    const opt = (e) => `<option value="${e.id}" ${e.id === sel ? "selected" : ""}>${favs.has(e.id) ? "★ " : ""}${h(e.name_en)}</option>`;
+    return `<option value="">Source</option>${fav.length ? `<optgroup label="★ Favourites">${fav.map(opt).join("")}</optgroup><optgroup label="Everyone">` : ""}${emps.filter((e) => !favs.has(e.id)).map(opt).join("")}${fav.length ? "</optgroup>" : ""}`;
+  }
+  function refreshSources() { main.querySelectorAll("#btRows [name=lead]").forEach((s) => { const v = +s.value || null; s.innerHTML = srcOptions(v); s.closest("td").querySelector(".fav").textContent = v && favs.has(v) ? "★" : "☆"; }); }
+  function addBt(a = {}) {
+    const ro = editable && (btOk || can("edit_reports")) ? "" : "disabled";
+    const tr = document.createElement("tr");
+    if (a.player_id) tr.dataset.pid = a.player_id;
+    const inp = (n, v, ph, w = 120, extra = "") => `<td style="min-width:${w}px"><input name="${n}" value="${h(v ?? "")}" placeholder="${ph}" ${extra} ${ro}></td>`;
+    tr.innerHTML = `${inp("player_id", a.player_id, "e.g. 123456789", 130, `inputmode="numeric" ${a.player_id ? "readonly" : ""}`)}
+      <td style="min-width:190px"><div class="row" style="gap:4px;flex-wrap:nowrap"><select name="lead" ${ro}>${srcOptions(a.lead_employee_id)}</select><button class="btn plain sm fav" type="button" title="Add this person to your favourites (they show at the top)" ${ro}>${a.lead_employee_id && favs.has(a.lead_employee_id) ? "★" : "☆"}</button></div></td>
+      ${inp("full_name", a.full_name, "Full name", 160)}
+      <td style="min-width:130px"><select name="country" ${ro}><option value="">Country</option>${state.lists.countries.filter((c) => c.active !== false || c.name === a.country).map((c) => `<option ${c.name === a.country ? "selected" : ""}>${h(c.name)}</option>`).join("")}</select></td>
+      ${inp("email", a.email, "name@mail.com", 160, 'type="email"')}${inp("phone", a.phone, "+20…", 130)}${inp("document_number", a.document_number, "Document no.", 130)}${inp("method", a.method, "Method", 120)}${inp("wallet", a.wallet, "Wallet", 150)}
+      <td>${!ro && (!a.player_id || can("delete_records")) ? `<button class="btn danger sm del" title="Remove">✕</button>` : ""}</td>`;
+    main.querySelector("#btRows").appendChild(tr);
+    tr.querySelector(".del")?.addEventListener("click", () => { if (tr.dataset.pid) { if (!confirmBox("Delete this BT agent?")) return; ctx.btRemoved.push(tr.dataset.pid); } tr.remove(); syncBt(); });
+    tr.querySelector("[name=lead]").addEventListener("change", (e) => { tr.querySelector(".fav").textContent = favs.has(+e.target.value) ? "★" : "☆"; });
+    tr.querySelector(".fav").addEventListener("click", async () => {
+      const id = +tr.querySelector("[name=lead]").value; if (!id) { toast("Choose a person first"); return; }
+      const on = favs.has(id);
+      const { error } = on ? await db.from("bt_favorites").delete().eq("employee_id", id) : await db.from("bt_favorites").insert({ employee_id: id });
+      if (error) { toast(errText(error)); return; }
+      on ? favs.delete(id) : favs.add(id); refreshSources();
+      toast(on ? "Removed from favourites" : "Added to favourites");
     });
   }
 
@@ -166,6 +210,15 @@ async function save() {
     ids.add(r.player_id);
     if (bad) { msg.className = "msg error"; msg.textContent = `Row ${rows.indexOf(r) + 1}: ${bad}`; r.tr.querySelector("input,select").focus(); return; }
   }
+  const bts = [...main.querySelectorAll("#btRows tr")].map((tr) => {
+    const v = (n) => tr.querySelector(`[name=${n}]`).value.trim();
+    return { tr, old: tr.dataset.pid || null, player_id: v("player_id"), lead_employee_id: +v("lead") || null, full_name: v("full_name") || null, country: v("country") || null, email: v("email") || null, phone: v("phone") || null, document_number: v("document_number") || null, method: v("method") || null, wallet: v("wallet") || null };
+  });
+  for (const b of bts) {
+    const bad = !/^[0-9]{5,15}$/.test(b.player_id) ? "Player ID must be 5–15 digits" : !b.lead_employee_id ? "Choose the source (who gave the lead)" : !b.full_name ? "Enter the full name" : !b.country ? "Choose the country" : ids.has(b.player_id) ? "Same Player ID twice" : null;
+    ids.add(b.player_id);
+    if (bad) { msg.className = "msg error"; msg.textContent = `BT agent ${bts.indexOf(b) + 1}: ${bad}`; b.tr.querySelector("input,select").focus(); return; }
+  }
   let body;
   if (ctx.sales) body = { comment: main.querySelector("#comment").value.trim(), ...readLeads(main) };
   else {
@@ -195,6 +248,15 @@ async function save() {
         if (error) { r.tr.querySelector(".msg.warn").textContent = errText(error); throw error; }
         r.tr.dataset.id = data.id;
       }
+    }
+    for (const pid of ctx.btRemoved) { const { error } = await db.from("agents").delete().eq("player_id", pid).eq("kind", "bt"); if (error) throw error; }
+    ctx.btRemoved = [];
+    for (const b of bts) {
+      const { tr, old, ...rec } = b;
+      if (old) { delete rec.player_id; const { error } = await db.from("agents").update(rec).eq("player_id", old); if (error) throw error; continue; }
+      const { error } = await db.from("agents").insert({ ...rec, kind: "bt", member_id: ctx.memberId, employee_id: empId, agent_date: ctx.date });
+      if (error) { throw new Error(`BT agent ${b.player_id}: ${error.code === "23505" ? "this Player ID is already in Hive (Agents)" : errText(error)}`); }
+      tr.dataset.pid = b.player_id; tr.querySelector("[name=player_id]").readOnly = true;
     }
     const agentErrs = [];
     for (const r of rows) {
