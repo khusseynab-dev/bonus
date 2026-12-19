@@ -63,9 +63,11 @@ export async function render(main) {
 
   function open(x) {
     if (!x) return;
-    const a = x.a, edit = a.member_id === me.id || (a.employee_id && a.employee_id === me.employee_id) || can("edit_reports"), del = can("delete_records");
+    const a = x.a, edit = a.member_id === me.id || (a.employee_id && a.employee_id === me.employee_id) || can("edit_reports"), del = can("delete_records"), boss = can("edit_reports");
     const extra = a.extra && Object.keys(a.extra).length ? `<h3 style="margin:16px 0 6px;font-size:13px" class="muted">Other lines in the form</h3>${Object.entries(a.extra).map(([k, v]) => `<div><span class="muted">${h(k)}:</span> ${h(v)}</div>`).join("")}` : "";
     const { el, close } = modal(`Agent · ${a.player_id}`, `<p class="muted" style="margin-top:0">${h(fmtDate(x.d))} · brought by ${h(x.w)}</p>
+      ${boss ? `<div class="field" style="margin-bottom:12px"><label>Brought by</label><select name="_owner"><option value="">– nobody (only people with “See agent details” see it) –</option>
+        ${P.employees.slice().sort((p1, p2) => (p2.active - p1.active) || p1.name_en.localeCompare(p2.name_en)).map((e) => `<option value="${e.id}" ${e.id === a.employee_id ? "selected" : ""}>${h(e.name_en)}${e.active ? "" : " (left)"}</option>`).join("")}</select></div>` : ""}
       <div class="form-grid" style="grid-template-columns:1fr 1fr">
         ${AGENT_FIELDS.map(([k, l]) => `<div class="field"><label>${l}</label>${k === "city_link" && a[k] && !edit ? `<a href="${h(a[k])}" target="_blank" rel="noopener">${h(a[k])}</a>` : `<input name="${k}" value="${h(a[k] ?? "")}" ${edit ? "" : "readonly"} ${k === "latitude" || k === "longitude" ? 'inputmode="decimal"' : ""}>`}</div>`).join("")}
       </div>${a.latitude != null && a.longitude != null ? `<p style="margin:10px 0 0"><a class="gold-link" href="https://www.google.com/maps?q=${+a.latitude},${+a.longitude}" target="_blank" rel="noopener">📍 Open the location on the map</a></p>` : ""}${extra}
@@ -73,11 +75,12 @@ export async function render(main) {
         ${del ? `<button class="btn danger sm" id="adel">Delete details</button>` : ""}${edit ? `<button class="btn" id="asave">Save</button>` : ""}</div>`);
     el.querySelector("#asave")?.addEventListener("click", (e) => withBusy(e.target, async () => {
       const upd = {};
+      if (boss) { const emp = +el.querySelector("[name=_owner]").value || null; upd.employee_id = emp; upd.member_id = (emp && P.memByEmp[emp]?.id) || null; }
       for (const [k] of AGENT_FIELDS) { let v = el.querySelector(`[name=${k}]`).value.trim(); if (k === "latitude" || k === "longitude") v = v === "" ? null : +v.replace(",", "."); upd[k] = v === "" ? null : v; }
       if ([upd.latitude, upd.longitude].some((v) => v != null && !Number.isFinite(v))) { el.querySelector("#amsg").className = "msg error"; el.querySelector("#amsg").textContent = "Latitude / longitude must be numbers"; return; }
       const { error } = await db.from("agents").update(upd).eq("player_id", a.player_id);
       if (error) { el.querySelector("#amsg").className = "msg error"; el.querySelector("#amsg").textContent = errText(error); return; }
-      Object.assign(a, upd); toast("Saved"); close(); draw();
+      Object.assign(a, upd); x.w = who(a); toast("Saved"); close(); draw();
     }));
     el.querySelector("#adel")?.addEventListener("click", async (e) => {
       if (e.target.dataset.sure !== "1") { e.target.dataset.sure = "1"; e.target.textContent = "Yes, delete the details"; return; }
