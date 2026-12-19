@@ -1,3 +1,4 @@
+import { parseForms, matchList, sameManager, contactOf, AGENT_FIELDS } from "../agentform.js";
 import { leadsGrid, wireLeadsGrid, readLeads, oldNotes, isSalesRole, reportBody } from "../leads.js";
 import { db, state, h, q, today, fmtDate, fmtUsd, options, pageHead, toast, errText, isAdmin, can, loadPeople, memberName, modal, withBusy, confirmBox } from "../core.js";
 
@@ -47,7 +48,7 @@ export async function render(main, params) {
       </div>
     </div>
     <div class="card" style="margin-top:16px">
-      <div class="spread"><h3 style="margin:0">Onboardings today (first deposits)</h3>${editable ? `<button class="btn ghost sm" id="addRow">+ Add onboarding</button>` : ""}</div>
+      <div class="spread"><h3 style="margin:0">Onboardings today (first deposits)</h3>${editable ? `<div class="row"><button class="btn ghost sm" id="pasteForm" title="Paste the onboarding form from the Reddy chat">📋 Paste form</button><button class="btn ghost sm" id="addRow">+ Add onboarding</button></div>` : ""}</div>
       <div class="table-wrap" style="margin-top:12px"><table class="onb-table"><thead><tr>
         <th>Player ID</th><th>Country</th><th>Project</th><th>Source</th><th>FD method</th><th>FD USD</th><th>TG / WhatsApp</th><th></th></tr></thead>
         <tbody id="rows"></tbody></table></div>
@@ -60,18 +61,68 @@ export async function render(main, params) {
   syncEmpty();
 
   main.querySelector("#addRow")?.addEventListener("click", () => { addRow(); syncEmpty(); main.querySelector("#rows tr:last-child input")?.focus(); });
+  main.querySelector("#pasteForm")?.addEventListener("click", pasteForms);
   main.querySelector("#save")?.addEventListener("click", (e) => withBusy(e.target, save));
   main.querySelector("#rpGo")?.addEventListener("click", () => { location.hash = `#/report?member=${main.querySelector("#rpMember").value}&date=${main.querySelector("#rpDate").value}`; });
   main.querySelectorAll("[data-past]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); showPast(+a.dataset.past); }));
 
+  async function pasteForms() {
+    const PP = P || await loadPeople(), emp = target?.employee_id ? PP.empById[target.employee_id] : null;
+    const who = { full_name: target?.full_name, email: target?.email, emp_name: emp?.name_en, reddy_login: [emp?.pc_login, emp?.mailbox].filter(Boolean).join(" ") };
+    const { el, close } = modal("Paste onboarding form", `<p class="muted" style="margin-top:0">Copy the whole form from the Reddy chat and paste it here. You can paste several forms at once.
+      Player ID, country, project, source and Telegram/WhatsApp fill the onboarding row; the rest goes to the <b>Agents</b> tab when you save the report.</p>
+      <textarea id="pf" rows="10" placeholder="Project:Melbet\nSource:Cold Lead\nPlayer's Account ID:…"></textarea>
+      <div id="pfPrev" style="margin-top:12px"></div>
+      <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" id="pfAdd" disabled>Add to report</button></div>`);
+    const ta = el.querySelector("#pf"), prev = el.querySelector("#pfPrev"), add = el.querySelector("#pfAdd");
+    let forms = [];
+    const read = () => {
+      forms = parseForms(ta.value).map((f) => {
+        const country = matchList(L.countries, f.country), project = matchList(L.projects, f.project), source = matchList(L.sources, f.source);
+        const warn = [];
+        if (!/^[0-9]{5,15}$/.test(f.player_id || "")) warn.push("No valid Player ID");
+        if (f.country && !country) warn.push(`Country “${f.country}” is not in the list – choose it in the row`);
+        if (f.project && !project) warn.push(`Project “${f.project}” is not in the list`);
+        if (f.source && !source) warn.push(`Source “${f.source}” is not in the list`);
+        if (f.manager_in_form && !sameManager(f.manager_in_form, who))
+          warn.push(`The form says manager “${f.manager_in_form}”, but this report is for ${emp?.name_en || target?.full_name || "you"}`);
+        if ([...main.querySelectorAll("#rows [name=player_id]")].some((x) => x.value.trim() === f.player_id)) warn.push("Already in this report – details will be attached to that row");
+        return { f, country, project, source, warn };
+      });
+      add.disabled = !forms.some((x) => x.f.player_id);
+      add.textContent = forms.length > 1 ? `Add ${forms.length} onboardings` : "Add to report";
+      prev.innerHTML = forms.length ? `<div class="table-wrap"><table><thead><tr><th>Player ID</th><th>Country</th><th>Project</th><th>Source</th><th>TG / WhatsApp</th><th>Agent</th></tr></thead><tbody>
+        ${forms.map((x) => `<tr><td><b>${h(x.f.player_id || "–")}</b></td><td>${h(x.country?.name || x.f.country || "–")}</td><td>${h(x.project?.name || x.f.project || "–")}</td><td>${h(x.source?.name || x.f.source || "–")}</td><td>${h(contactOf(x.f) || "–")}</td><td>${h(x.f.full_name || "")}</td></tr>
+          ${x.warn.length ? `<tr><td colspan="6" class="msg warn" style="font-size:12.5px;padding-top:0">⚠ ${x.warn.map(h).join(" · ")}</td></tr>` : ""}`).join("")}
+        </tbody></table></div><p class="muted" style="font-size:12.5px;margin-bottom:0">FD method and FD USD are not in the form: fill them in the row.</p>` : (ta.value.trim() ? `<div class="msg warn">Could not read a form. Each line should look like “Label: value”.</div>` : "");
+    };
+    ta.addEventListener("input", read); setTimeout(() => ta.focus(), 30);
+    add.addEventListener("click", () => {
+      let n = 0;
+      for (const x of forms) {
+        if (!x.f.player_id) continue;
+        const agent = { ...x.f };
+        const same = [...main.querySelectorAll("#rows tr")].find((tr) => tr.querySelector("[name=player_id]").value.trim() === x.f.player_id);
+        if (same) { same._agent = agent; if (!same.querySelector(".agent-pill")) same.querySelector("td").insertAdjacentHTML("beforeend", `<span class="pill gold agent-pill">📇 ${h(agent.full_name || "agent details")}</span>`); continue; }
+        addRow({ player_id: x.f.player_id, country_id: x.country?.id, project_id: x.project?.id, source_id: x.source?.id, contact: contactOf(x.f).slice(0, 80) }, agent);
+        main.querySelector("#rows tr:last-child [name=player_id]").dispatchEvent(new Event("change"));
+        n++;
+      }
+      syncEmpty(); close();
+      toast(n ? `Added ${n} onboarding${n > 1 ? "s" : ""}. Fill FD method and FD USD, then submit.` : "Details attached");
+      main.querySelector("#rows td.need select, #rows td.need input")?.focus();
+    });
+  }
+
   function syncEmpty() { main.querySelector("#onbEmpty").classList.toggle("hidden", main.querySelectorAll("#rows tr").length > 0); }
 
-  function addRow(o = {}) {
+  function addRow(o = {}, agent = null) {
     const ro = editable ? "" : "disabled";
     const tr = document.createElement("tr");
     if (o.id) tr.dataset.id = o.id;
+    if (agent) tr._agent = agent;
     tr.innerHTML = `
-      <td style="min-width:130px"><input name="player_id" inputmode="numeric" value="${h(o.player_id || "")}" placeholder="e.g. 123456789" ${ro}><div class="msg warn" style="font-size:12px;margin-top:4px"></div></td>
+      <td style="min-width:130px"><input name="player_id" inputmode="numeric" value="${h(o.player_id || "")}" placeholder="e.g. 123456789" ${ro}><div class="msg warn" style="font-size:12px;margin-top:4px"></div>${agent ? `<span class="pill gold agent-pill" title="The rest of the form goes to the Agents tab when you save">📇 ${h(agent.full_name || "agent details")}</span>` : ""}</td>
       <td style="min-width:130px"><select name="country_id" ${ro}>${options(L.countries, o.country_id, { empty: "Country" })}</select></td>
       <td style="min-width:110px"><select name="project_id" ${ro}>${options(L.projects, o.project_id, { empty: "Project" })}</select></td>
       <td style="min-width:120px"><select name="source_id" ${ro}>${options(L.sources, o.source_id, { empty: "Source" })}</select></td>
@@ -80,6 +131,7 @@ export async function render(main, params) {
       <td style="min-width:150px"><input name="contact" value="${h(o.contact || "")}" placeholder="@user or +20…" maxlength="80" ${ro}><div class="msg warn" style="font-size:12px;margin-top:4px"></div></td>
       <td>${editable ? `<button class="btn danger sm" title="Remove">✕</button>` : ""}</td>`;
     main.querySelector("#rows").appendChild(tr);
+    tr.querySelectorAll("select,input").forEach((el) => { if (agent && !el.value && el.name !== "contact") el.closest("td").classList.add("need"); el.addEventListener("input", () => el.value && el.closest("td").classList.remove("need")); });
     tr.querySelector(".btn.danger")?.addEventListener("click", () => {
       if (tr.dataset.id) { if (!confirmBox("Remove this onboarding?")) return; ctx.removed.push(+tr.dataset.id); }
       tr.remove(); syncEmpty();
@@ -146,6 +198,15 @@ async function save() {
         r.tr.dataset.id = data.id;
       }
     }
+    const agentErrs = [];
+    for (const r of rows) {
+      const a = r.tr._agent; if (!a) continue;
+      const rec = { player_id: r.player_id, onboarding_id: +r.tr.dataset.id || null, member_id: ctx.memberId, employee_id: empId, extra: a.extra || {} };
+      for (const [k] of AGENT_FIELDS) rec[k] = a[k] ?? null;
+      const { error } = await db.from("agents").upsert(rec, { onConflict: "player_id" });
+      if (error) agentErrs.push(`${r.player_id}: ${errText(error)}`); else delete r.tr._agent;
+    }
+    if (agentErrs.length) toast("Report saved, but agent details were not saved for " + agentErrs.join("; "));
     msg.className = "msg ok"; msg.textContent = "Saved ✓";
     toast("Report saved");
     main.querySelector("#save").textContent = "Save changes";

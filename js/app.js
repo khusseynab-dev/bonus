@@ -12,6 +12,7 @@ const ICON = {
   members: '<path d="M16 11l2 2 4-4"/><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7"/>',
   hr: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17c.6-2 2-3 3.5-3s2.9 1 3.5 3M15 9h3M15 13h3"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  agents: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17c.6-2 2-3 3.5-3s2.9 1 3.5 3M14 9h4M14 12h4M14 15h3"/><path d="M8 2v3M16 2v3"/>',
   history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
 };
 
@@ -24,6 +25,7 @@ const ROUTES = {
   report:     { label: "Daily report", icon: "report", show: () => fillsReports(), load: () => import("./pages/report.js") },
   onboarding: { label: "My Onboarding", icon: "onb", show: () => fillsReports(), load: () => import("./pages/onboarding.js") },
   team:       { label: "Team", icon: "team", show: () => isGroupLead() || seesAll(), load: () => import("./pages/team.js") },
+  agents:     { label: "Agents", icon: "agents", show: () => fillsReports() || can("see_agents"), load: () => import("./pages/agents.js") },
   search:     { label: "Search", icon: "search", show: () => true, load: () => import("./pages/search.js") },
   account:    { label: "My account", icon: "user", show: () => true, load: () => import("./pages/account.js") },
   sep:        { sep: "Admin", show: () => isAdmin() || isHR() || can("manage_members") || can("grant") || can("settings") },
