@@ -60,6 +60,17 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
   <script src="config.js"></script>
-  <script type="module" src="js/app.js"></script>
+  <script type="module">
+    // One-time refresh after an update: re-download the app files the browser saved earlier, then start.
+    const V = "2026-12-19";
+    let reloading = false;
+    if (localStorage.getItem("hive-files") !== V) {
+      const files = ["js/app.js", "js/core.js", "js/leads.js", "js/pages/account.js", "js/pages/dashboard.js", "js/pages/home.js", "js/pages/hr.js", "js/pages/members.js", "js/pages/onboarding.js", "js/pages/report.js", "js/pages/search.js", "js/pages/settings.js", "js/pages/team.js", "js/pages/tree.js", "js/pages/treehistory.js", "css/app.css", "config.js"];
+      await Promise.all(files.map((f) => fetch(f, { cache: "reload" }).catch(() => {})));
+      localStorage.setItem("hive-files", V);
+      if (!sessionStorage.getItem("hive-reloaded")) { sessionStorage.setItem("hive-reloaded", "1"); reloading = true; location.reload(); }
+    }
+    if (!reloading) { sessionStorage.removeItem("hive-reloaded"); import("./js/app.js"); }
+  </script>
 </body>
 </html>
