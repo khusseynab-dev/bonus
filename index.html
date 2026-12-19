@@ -315,6 +315,8 @@
 
   // Friendly early check. The real rule is enforced by the database
   // (supabase/setup.sql), so changing this code cannot get around it.
+  // Sign in / reset password: any valid address (the database decides who may have an account)
+  const isEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   function isAllowedEmail(email) {
     return new RegExp("^[a-z0-9._%+-]+@" + ALLOWED_DOMAIN.replace(/\./g, "\\.") + "$")
       .test(email.trim().toLowerCase());
@@ -405,7 +407,7 @@
     const form = e.target;
     const email = $("si-email").value.trim().toLowerCase();
     const pass = $("si-pass").value;
-    if (!isAllowedEmail(email)) return show(form, "Use your @mailbox366.com email address.", "error");
+    if (!isEmail(email)) return show(form, "Enter your email address.", "error");
     if (!pass) return show(form, "Please enter your password.", "error");
     if (needDb(form)) return;
 
@@ -425,7 +427,7 @@
     e.preventDefault();
     const form = e.target;
     const email = $("fp-email").value.trim().toLowerCase();
-    if (!isAllowedEmail(email)) return show(form, "Use your @mailbox366.com email address.", "error");
+    if (!isEmail(email)) return show(form, "Enter your email address.", "error");
     if (needDb(form)) return;
 
     busy(form, async () => {
