@@ -293,3 +293,7 @@ html[data-theme=light] .sw-count{color:#c62828;background:rgba(198,40,40,.1)}
 .agent-pill{margin-top:6px;display:inline-block;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px}
 tr.click:hover td{background:rgba(245,179,1,.05)}
 .gold-link{color:var(--gold);text-decoration:none}.gold-link:hover{text-decoration:underline}
+/* Agents: choose columns */
+.col-panel{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 14px;background:rgba(255,255,255,.02)}
+.col-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:2px 14px}
+.col-opt{display:flex;gap:8px;align-items:center;margin:0;padding:4px 0;text-transform:none;letter-spacing:0;font-size:13px;font-weight:500;color:var(--text);cursor:pointer}

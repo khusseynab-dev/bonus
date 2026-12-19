@@ -1,14 +1,23 @@
 import { db, state, h, toast, errText, can, isAdmin, fmtDate, pageHead, loadPeople, memberName, exportExcel, today, modal, withBusy, fetchAll } from "../core.js";
 import { AGENT_FIELDS } from "../agentform.js";
 
-const COLS = [["full_name", "Agent"], ["country", "Country"], ["city", "City"], ["currency", "Currency"], ["phone", "Phone"], ["telegram", "Telegram"], ["language", "Language"]];
+// columns the user can show or hide (Date and Player ID are always shown); the choice is remembered on this computer
+const EXTRA = ["Status TC", "Status Aff", "Affiliate ID", "Aff manager"];
+const ALL_COLS = [["_who", "Brought by"], ...AGENT_FIELDS.map(([k, l]) => [k, k === "manager_in_form" ? "Manager in form" : l.replace(" (form)", "")]), ...EXTRA.map((k) => ["x:" + k, k])];
+const DEFAULT_COLS = ["_who", "full_name", "country", "city", "currency", "phone", "telegram", "language"];
+const COLS_KEY = "hive-agent-cols";
+const loadCols = () => { try { const c = JSON.parse(localStorage.getItem(COLS_KEY)); if (Array.isArray(c) && c.length) return c; } catch {} return DEFAULT_COLS; };
 
 export async function render(main) {
   const me = state.member, all = can("see_agents");
   const [P, rows] = await Promise.all([loadPeople(), fetchAll(() => db.from("agents").select("*,onboardings(fd_date)").order("created_at", { ascending: false }))]);
-  const who = (a) => memberName(P.memById[a.member_id], P) || (a.employee_id && P.empById[a.employee_id]?.name_en) || a.manager_in_form || "–";
+  const who = (a) => (a.member_id && P.memById[a.member_id] && memberName(P.memById[a.member_id], P)) || (a.employee_id && P.empById[a.employee_id]?.name_en) || a.manager_in_form || "–";
   const dateOf = (a) => a.onboardings?.fd_date || a.agent_date || a.created_at.slice(0, 10);
-  const list = rows.map((a) => ({ a, d: dateOf(a), w: who(a) }));
+  // newest first; same day: newest added first
+  const list = rows.map((a) => ({ a, d: dateOf(a), w: who(a) })).sort((x, y) => y.d.localeCompare(x.d) || String(y.a.created_at).localeCompare(String(x.a.created_at)) || y.a.player_id.localeCompare(x.a.player_id));
+  let cols = loadCols();
+  const avail = ALL_COLS.filter(([k]) => k !== "_who" || all);
+  const cell = (x, k) => k === "_who" ? x.w : k.startsWith("x:") ? x.a.extra?.[k.slice(2)] ?? "" : x.a[k] ?? "";
   const managers = [...new Set(list.map((x) => x.w))].sort();
   const countries = [...new Set(list.map((x) => x.a.country).filter(Boolean))].sort();
   const months = [...new Set(list.map((x) => x.d.slice(0, 7)))].sort().reverse();
@@ -20,7 +29,11 @@ export async function render(main) {
       ${all ? `<div class="field"><label>Manager</label><select id="am"><option value="">All</option>${managers.map((m) => `<option>${h(m)}</option>`).join("")}</select></div>` : ""}
       <div class="field"><label>Country</label><select id="ac"><option value="">All</option>${countries.map((c) => `<option>${h(c)}</option>`).join("")}</select></div>
       <div class="field"><label>Month</label><select id="amo"><option value="">All</option>${months.map((m) => `<option value="${m}">${h(fmtDate(m + "-01").slice(3))}</option>`).join("")}</select></div>
-    </div><div id="asum" class="row" style="margin-bottom:12px"></div><div id="atbl"></div></div>`;
+      <div class="field" style="align-self:flex-end"><button class="btn ghost sm" id="colBtn" type="button">Columns ▾</button></div>
+    </div>
+    <div id="colPanel" class="col-panel hidden"><div class="spread" style="margin-bottom:8px"><span class="muted" style="font-size:12.5px">Choose what to show on the page (remembered on this computer)</span><button class="btn plain sm" id="colReset" type="button">Default</button></div>
+      <div class="col-grid">${avail.map(([k, l]) => `<label class="col-opt"><input type="checkbox" value="${h(k)}" ${cols.includes(k) ? "checked" : ""}> ${h(l)}</label>`).join("")}</div></div>
+    <div id="asum" class="row" style="margin-bottom:12px"></div><div id="atbl"></div></div>`;
 
   const val = (id) => main.querySelector(id)?.value || "";
   const get = () => {
@@ -28,15 +41,20 @@ export async function render(main) {
     return list.filter((x) => (!m || x.w === m) && (!c || x.a.country === c) && (!mo || x.d.startsWith(mo)) &&
       (!q || [x.a.player_id, x.a.full_name, x.a.phone, x.a.telegram, x.a.whatsapp, x.a.email, x.a.city, x.a.region, x.w].some((v) => String(v || "").toLowerCase().replace(/^@/, "").includes(q))));
   };
+  const shownCols = () => avail.filter(([k]) => cols.includes(k));
   const draw = () => {
     const r = get();
     main.querySelector("#asum").innerHTML = `<span class="pill gold">${r.length} agent${r.length === 1 ? "" : "s"}</span>`;
-    main.querySelector("#atbl").innerHTML = r.length ? `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Player ID</th>${all ? "<th>Brought by</th>" : ""}${COLS.map(([, l]) => `<th>${l}</th>`).join("")}</tr></thead><tbody>
-      ${r.slice(0, 300).map((x) => `<tr class="click" data-pid="${h(x.a.player_id)}" style="cursor:pointer"><td style="white-space:nowrap">${h(fmtDate(x.d))}</td><td><b>${h(x.a.player_id)}</b></td>${all ? `<td>${h(x.w)}</td>` : ""}${COLS.map(([k]) => `<td>${h(x.a[k] ?? "")}</td>`).join("")}</tr>`).join("")}
+    main.querySelector("#atbl").innerHTML = r.length ? `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Player ID</th>${shownCols().map(([, l]) => `<th>${h(l)}</th>`).join("")}</tr></thead><tbody>
+      ${r.slice(0, 300).map((x) => `<tr class="click" data-pid="${h(x.a.player_id)}" style="cursor:pointer"><td style="white-space:nowrap">${h(fmtDate(x.d))}</td><td><b>${h(x.a.player_id)}</b></td>${shownCols().map(([k]) => `<td>${h(cell(x, k))}</td>`).join("")}</tr>`).join("")}
       </tbody></table></div>${r.length > 300 ? `<p class="muted" style="font-size:12.5px">Showing the first 300. Use the search or filters to find others.</p>` : ""}`
       : `<div class="empty">${list.length ? "Nothing matches" : "No agents yet. Use “+ Add onboarding” in the Daily report: the details land here when you save."}</div>`;
   };
-  main.querySelectorAll(".filters input,.filters select").forEach((el) => el.addEventListener("input", draw));
+  main.querySelectorAll(".filters input:not([type=checkbox]),.filters select").forEach((el) => el.addEventListener("input", draw));
+  const pop = main.querySelector("#colPanel");
+  main.querySelector("#colBtn").addEventListener("click", (e) => { pop.classList.toggle("hidden"); e.target.textContent = pop.classList.contains("hidden") ? "Columns ▾" : "Columns ▴"; });
+  pop.addEventListener("change", () => { cols = [...pop.querySelectorAll("input:checked")].map((c) => c.value); localStorage.setItem(COLS_KEY, JSON.stringify(cols)); draw(); });
+  pop.querySelector("#colReset").addEventListener("click", () => { cols = DEFAULT_COLS; localStorage.removeItem(COLS_KEY); pop.querySelectorAll("input").forEach((c) => (c.checked = cols.includes(c.value))); draw(); });
   main.querySelector("#atbl").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-pid]"); if (tr) open(list.find((x) => x.a.player_id === tr.dataset.pid)); });
   main.querySelector("#exp")?.addEventListener("click", () => exportExcel(`agents-${today()}.xlsx`, {
     Agents: get().map((x) => ({ Date: x.d, "Player ID": x.a.player_id, "Brought by": x.w, ...Object.fromEntries(AGENT_FIELDS.map(([k, l]) => [l, x.a[k] ?? ""])), Other: x.a.extra && Object.keys(x.a.extra).length ? JSON.stringify(x.a.extra) : "" })),
