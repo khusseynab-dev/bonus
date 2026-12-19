@@ -297,3 +297,5 @@ tr.click:hover td{background:rgba(245,179,1,.05)}
 .col-panel{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 14px;background:rgba(255,255,255,.02)}
 .col-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:2px 14px}
 .col-opt{display:flex;gap:8px;align-items:center;margin:0;padding:4px 0;text-transform:none;letter-spacing:0;font-size:13px;font-weight:500;color:var(--text);cursor:pointer}
+.bt-table tr.bt-saved td{background:rgba(123,216,143,.05)}
+.bt-ok.done{background:transparent;color:var(--ok);border:1px solid rgba(123,216,143,.4);box-shadow:none}

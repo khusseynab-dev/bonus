@@ -61,7 +61,7 @@ export async function render(main, params) {
     <div class="card${btRows.length || btOk ? "" : " hidden"}" id="btCard" style="margin-top:16px">
       <div class="spread"><h3 style="margin:0">BT agents today</h3><span class="muted" style="font-size:12.5px">Saved to the Agents tab. Not counted as onboardings.</span></div>
       <div class="table-wrap" style="margin-top:12px"><table class="onb-table bt-table"><thead><tr>
-        <th>Player ID</th><th>Source (lead from)</th><th>Full name</th><th>Country</th><th>E-mail</th><th>Phone</th><th>Document no.</th><th>Method</th><th>Wallet</th><th></th></tr></thead>
+        <th></th><th>Player ID</th><th>Source (lead from)</th><th>Full name</th><th>Country</th><th>E-mail</th><th>Phone</th><th>Document no.</th><th>Method</th><th>Wallet</th></tr></thead>
         <tbody id="btRows"></tbody></table></div>
       <div id="btEmpty" class="empty">No BT agents added.${editable && btOk ? " Click “+ BT agent”." : ""}</div>
     </div>
@@ -137,14 +137,30 @@ export async function render(main, params) {
     const tr = document.createElement("tr");
     if (a.player_id) tr.dataset.pid = a.player_id;
     const inp = (n, v, ph, w = 120, extra = "") => `<td style="min-width:${w}px"><input name="${n}" value="${h(v ?? "")}" placeholder="${ph}" ${extra} ${ro}></td>`;
-    tr.innerHTML = `${inp("player_id", a.player_id, "e.g. 123456789", 130, `inputmode="numeric" ${a.player_id ? "readonly" : ""}`)}
+    tr.innerHTML = `<td style="white-space:nowrap">${!ro ? `<button class="btn sm bt-ok" type="button" title="Save this BT agent now (no need to submit the report)">✓ Save</button> ` : ""}${!ro && (!a.player_id || can("delete_records")) ? `<button class="btn danger sm del" title="Remove">✕</button>` : ""}<div class="msg error bt-msg" style="font-size:12px;margin-top:4px;white-space:normal;max-width:220px"></div></td>
+      ${inp("player_id", a.player_id, "e.g. 123456789", 130, `inputmode="numeric" ${a.player_id ? "readonly" : ""}`)}
       <td style="min-width:190px"><div class="row" style="gap:4px;flex-wrap:nowrap"><select name="lead" ${ro}>${srcOptions(a.lead_employee_id)}</select><button class="btn plain sm fav" type="button" title="Add this person to your favourites (they show at the top)" ${ro}>${a.lead_employee_id && favs.has(a.lead_employee_id) ? "★" : "☆"}</button></div></td>
       ${inp("full_name", a.full_name, "Full name", 160)}
       <td style="min-width:130px"><select name="country" ${ro}><option value="">Country</option>${state.lists.countries.filter((c) => c.active !== false || c.name === a.country).map((c) => `<option ${c.name === a.country ? "selected" : ""}>${h(c.name)}</option>`).join("")}</select></td>
       ${inp("email", a.email, "name@mail.com", 160, 'type="email"')}${inp("phone", a.phone, "+20…", 130)}${inp("document_number", a.document_number, "Document no.", 130)}${inp("method", a.method, "Method", 120)}${inp("wallet", a.wallet, "Wallet", 150)}
-      <td>${!ro && (!a.player_id || can("delete_records")) ? `<button class="btn danger sm del" title="Remove">✕</button>` : ""}</td>`;
+`;
     main.querySelector("#btRows").appendChild(tr);
-    tr.querySelector(".del")?.addEventListener("click", () => { if (tr.dataset.pid) { if (!confirmBox("Delete this BT agent?")) return; ctx.btRemoved.push(tr.dataset.pid); } tr.remove(); syncBt(); });
+    if (a.player_id) markBt(tr, true);
+    tr.querySelectorAll("input,select").forEach((el) => el.addEventListener("input", () => markBt(tr, false)));
+    tr.querySelector(".bt-ok")?.addEventListener("click", (e) => withBusy(e.target, async () => {
+      const b = readBt(tr), bad = btProblem(b), m = tr.querySelector(".bt-msg");
+      if (bad) { m.textContent = bad; return; }
+      try { await saveBt(b); toast(`BT agent ${b.player_id} saved`); } catch (err) { m.textContent = errText(err); }
+    }));
+    tr.querySelector(".del")?.addEventListener("click", async () => {
+      if (tr.dataset.pid) {
+        if (!confirmBox("Delete this BT agent?")) return;
+        const { error } = await db.from("agents").delete().eq("player_id", tr.dataset.pid).eq("kind", "bt");
+        if (error) { tr.querySelector(".bt-msg").textContent = errText(error); return; }
+        toast(`BT agent ${tr.dataset.pid} deleted`);
+      }
+      tr.remove(); syncBt();
+    });
     tr.querySelector("[name=lead]").addEventListener("change", (e) => { tr.querySelector(".fav").textContent = favs.has(+e.target.value) ? "★" : "☆"; });
     tr.querySelector(".fav").addEventListener("click", async () => {
       const id = +tr.querySelector("[name=lead]").value; if (!id) { toast("Choose a person first"); return; }
@@ -196,6 +212,31 @@ export async function render(main, params) {
   }
 }
 
+// BT agent rows: read, check and save one row (used by the row's ✓ button and by Submit)
+function readBt(tr) {
+  const v = (n) => tr.querySelector(`[name=${n}]`).value.trim();
+  return { tr, old: tr.dataset.pid || null, player_id: v("player_id"), lead_employee_id: +v("lead") || null, full_name: v("full_name") || null, country: v("country") || null, email: v("email") || null, phone: v("phone") || null, document_number: v("document_number") || null, method: v("method") || null, wallet: v("wallet") || null };
+}
+function btProblem(b) {
+  const dup = [...document.querySelectorAll("#btRows [name=player_id], #rows [name=player_id]")].filter((x) => x.closest("tr") !== b.tr && x.value.trim() === b.player_id).length;
+  return !/^[0-9]{5,15}$/.test(b.player_id) ? "Player ID must be 5–15 digits" : !b.lead_employee_id ? "Choose the source (who gave the lead)" : !b.full_name ? "Enter the full name" : !b.country ? "Choose the country" : dup ? "Same Player ID twice in this report" : null;
+}
+async function saveBt(b) {
+  const { tr, old, ...rec } = b;
+  if (old) { delete rec.player_id; const { error } = await db.from("agents").update(rec).eq("player_id", old); if (error) throw error; }
+  else {
+    const { error } = await db.from("agents").insert({ ...rec, kind: "bt", member_id: ctx.memberId, employee_id: ctx.target?.employee_id ?? null, agent_date: ctx.date });
+    if (error) throw new Error(error.code === "23505" ? "This Player ID is already in Hive (Agents)" : errText(error));
+    tr.dataset.pid = b.player_id; tr.querySelector("[name=player_id]").readOnly = true;
+  }
+  markBt(tr, true);
+}
+function markBt(tr, saved) {
+  tr.classList.toggle("bt-saved", saved); tr.dataset.saved = saved ? "1" : "";
+  const ok = tr.querySelector(".bt-ok"); if (ok) { ok.textContent = saved ? "✓ Saved" : "✓ Save"; ok.classList.toggle("done", saved); }
+  const m = tr.querySelector(".bt-msg"); if (m && saved) m.textContent = "";
+}
+
 async function save() {
   const main = document.querySelector("#main"), msg = main.querySelector("#msg");
   msg.className = "msg"; msg.textContent = "";
@@ -210,13 +251,9 @@ async function save() {
     ids.add(r.player_id);
     if (bad) { msg.className = "msg error"; msg.textContent = `Row ${rows.indexOf(r) + 1}: ${bad}`; r.tr.querySelector("input,select").focus(); return; }
   }
-  const bts = [...main.querySelectorAll("#btRows tr")].map((tr) => {
-    const v = (n) => tr.querySelector(`[name=${n}]`).value.trim();
-    return { tr, old: tr.dataset.pid || null, player_id: v("player_id"), lead_employee_id: +v("lead") || null, full_name: v("full_name") || null, country: v("country") || null, email: v("email") || null, phone: v("phone") || null, document_number: v("document_number") || null, method: v("method") || null, wallet: v("wallet") || null };
-  });
+  const bts = [...main.querySelectorAll("#btRows tr")].filter((tr) => tr.dataset.saved !== "1").map(readBt);
   for (const b of bts) {
-    const bad = !/^[0-9]{5,15}$/.test(b.player_id) ? "Player ID must be 5–15 digits" : !b.lead_employee_id ? "Choose the source (who gave the lead)" : !b.full_name ? "Enter the full name" : !b.country ? "Choose the country" : ids.has(b.player_id) ? "Same Player ID twice" : null;
-    ids.add(b.player_id);
+    const bad = btProblem(b);
     if (bad) { msg.className = "msg error"; msg.textContent = `BT agent ${bts.indexOf(b) + 1}: ${bad}`; b.tr.querySelector("input,select").focus(); return; }
   }
   let body;
@@ -251,13 +288,7 @@ async function save() {
     }
     for (const pid of ctx.btRemoved) { const { error } = await db.from("agents").delete().eq("player_id", pid).eq("kind", "bt"); if (error) throw error; }
     ctx.btRemoved = [];
-    for (const b of bts) {
-      const { tr, old, ...rec } = b;
-      if (old) { delete rec.player_id; const { error } = await db.from("agents").update(rec).eq("player_id", old); if (error) throw error; continue; }
-      const { error } = await db.from("agents").insert({ ...rec, kind: "bt", member_id: ctx.memberId, employee_id: empId, agent_date: ctx.date });
-      if (error) { throw new Error(`BT agent ${b.player_id}: ${error.code === "23505" ? "this Player ID is already in Hive (Agents)" : errText(error)}`); }
-      tr.dataset.pid = b.player_id; tr.querySelector("[name=player_id]").readOnly = true;
-    }
+    for (const b of bts) { try { await saveBt(b); } catch (err) { throw new Error(`BT agent ${b.player_id}: ${errText(err)}`); } }
     const agentErrs = [];
     for (const r of rows) {
       const a = r.tr._agent; if (!a) continue;
