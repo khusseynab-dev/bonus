@@ -265,7 +265,7 @@
         <div class="mail-ico" aria-hidden="true">✉</div>
         <h2>Check your inbox</h2>
         <p class="muted">We sent an email to <strong id="vf-email"></strong>.</p>
-        <p class="vf-link-only">Open it and click <b>Confirm my account</b> to activate your account. Then you can sign in.</p>
+        <p class="vf-link-only" id="vf-link-text">Open it and click <b>Confirm my account</b> to activate your account. Then you can sign in.</p>
         <p class="muted vf-code-only">Enter the code from the email below <span id="vf-purpose">to reset your password</span>.</p>
       </div>
       <div class="vf-code-only">
@@ -457,15 +457,18 @@
 
   // Confirmation codes
   let pending = { email: "", type: "signup" }; // type: "signup" or "recovery"
-  let recovering = false;
+  // Opened from a reset-password link: ask for the new password before going into the app
+  let recovering = /type=recovery/.test(location.hash) || /type=recovery/.test(location.search);
 
   function openVerify(email, type) {
     pending = { email, type };
     $("vf-email").textContent = email;
-    $("verify").classList.toggle("by-link", type === "signup");
+    $("verify").classList.add("by-link"); // both sign-up and password reset work by the link in the email
+    $("vf-link-text").innerHTML = type === "recovery"
+      ? "Open it and click <b>Reset my password</b>. A page opens where you choose your new password."
+      : "Open it and click <b>Confirm my account</b> to activate your account. Then you can sign in.";
     $("vf-code").value = "";
     showView("verify");
-    if (type !== "signup") $("vf-code").focus();
   }
 
   $("vf-code").addEventListener("input", e => { e.target.value = e.target.value.replace(/\D/g, ""); });
@@ -473,7 +476,7 @@
   $("verify").addEventListener("submit", e => {
     e.preventDefault();
     const form = e.target;
-    if (pending.type === "signup") return; // sign-up is confirmed by the link in the email
+    if ($("verify").classList.contains("by-link")) return; // confirmed by the link in the email
     const token = $("vf-code").value.trim();
     if (!/^\d{6,10}$/.test(token)) return show(form, "Enter the code from the email (digits only).", "error");
 
@@ -526,7 +529,7 @@
 
     // Confirm link opened in another tab: that tab saves the session; follow it here.
     window.addEventListener("storage", (e) => {
-      if (e.key && e.key.startsWith("sb-") && e.newValue && $("verify").classList.contains("by-link")) renderSignedIn();
+      if (e.key && e.key.startsWith("sb-") && e.newValue && pending.type === "signup" && $("verify").classList.contains("active")) renderSignedIn();
     });
 
     // Show errors from expired/invalid email links
