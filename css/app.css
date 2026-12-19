@@ -242,3 +242,8 @@ html[data-theme=light] .leads-total td{color:var(--gold-text)}
 .leads-rep{font-size:13px}
 .leads-rep td,.leads-rep th{padding:8px 9px}
 .leads-rep thead th{font-size:10.5px;letter-spacing:.4px}
+/* browser autofill: keep theme colours instead of light blue */
+input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus{-webkit-text-fill-color:var(--text);caret-color:var(--text);-webkit-box-shadow:0 0 0 1000px #0b0b0b inset;box-shadow:0 0 0 1000px #0b0b0b inset;transition:background-color 9999s ease-out 0s}
+input:-webkit-autofill:focus{-webkit-box-shadow:0 0 0 1000px #0b0b0b inset,0 0 0 3px rgba(245,179,1,.15);box-shadow:0 0 0 1000px #0b0b0b inset,0 0 0 3px rgba(245,179,1,.15)}
+html[data-theme=light] input:-webkit-autofill,html[data-theme=light] input:-webkit-autofill:hover{-webkit-box-shadow:0 0 0 1000px #fff inset;box-shadow:0 0 0 1000px #fff inset}
+html[data-theme=light] input:-webkit-autofill:focus{-webkit-box-shadow:0 0 0 1000px #fff inset,0 0 0 3px rgba(245,179,1,.15);box-shadow:0 0 0 1000px #fff inset,0 0 0 3px rgba(245,179,1,.15)}

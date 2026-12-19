@@ -84,6 +84,15 @@
     transition: border-color .15s, box-shadow .15s;
   }
   input::placeholder { color: #5f5f5f; }
+  /* Browser autofill (saved email/password): keep the Hive colours instead of light blue */
+  input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--text); caret-color: var(--text);
+    -webkit-box-shadow: 0 0 0 1000px #0b0b0b inset; box-shadow: 0 0 0 1000px #0b0b0b inset;
+    transition: background-color 9999s ease-out 0s;
+  }
+  input:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0 1000px #0b0b0b inset, 0 0 0 3px rgba(245,179,1,.15); box-shadow: 0 0 0 1000px #0b0b0b inset, 0 0 0 3px rgba(245,179,1,.15); }
+  html[data-theme=light] input:-webkit-autofill, html[data-theme=light] input:-webkit-autofill:hover { -webkit-box-shadow: 0 0 0 1000px #fff inset; box-shadow: 0 0 0 1000px #fff inset; }
+  html[data-theme=light] input:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0 1000px #fff inset, 0 0 0 3px rgba(245,179,1,.15); box-shadow: 0 0 0 1000px #fff inset, 0 0 0 3px rgba(245,179,1,.15); }
   input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(245, 179, 1, 0.15); }
   input.invalid, input.invalid:focus { border-color: var(--error); box-shadow: 0 0 0 3px rgba(255, 107, 94, 0.12); }
   input.code { font-size: 26px; letter-spacing: 10px; text-align: center; font-variant-numeric: tabular-nums; }
