@@ -43,23 +43,23 @@ export function applyXmas() {
     const cols = ["#ff4d4d", "#f5b301", "#3ddc84", "#4da3ff"];
     brand.insertAdjacentHTML("afterend", `<div class="xmas-lights" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--c:${cols[i % 4]};--d:${(i % 4) * 0.35}s"></i>`).join("")}</div>`);
   }
-  if (!snow && !matchMedia("(prefers-reduced-motion: reduce)").matches) startSnow();
+  if (!snow) startSnow();
 }
 
 function startSnow() {
   const c = document.createElement("canvas");
   c.className = "xmas-snow"; c.setAttribute("aria-hidden", "true");
   document.body.appendChild(c);
-  const x = c.getContext("2d");
+  const x = c.getContext("2d"), slow = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0.4 : 1;   // gentler when the computer asks for less motion
   let W, H, flakes;
   const size = () => { W = c.width = innerWidth; H = c.height = innerHeight; };
   size(); addEventListener("resize", size);
-  flakes = Array.from({ length: Math.min(70, Math.round(innerWidth / 22)) }, () => ({ x: Math.random() * W, y: Math.random() * H, r: 0.8 + Math.random() * 2.2, s: 0.25 + Math.random() * 0.7, w: Math.random() * 6.28 }));
+  flakes = Array.from({ length: Math.min(110, Math.round(innerWidth / 14)) }, () => ({ x: Math.random() * W, y: Math.random() * H, r: 1.2 + Math.random() * 2.6, s: (0.3 + Math.random() * 0.8) * slow, w: Math.random() * 6.28 }));
   const tick = () => {
     if (!document.body.contains(c)) return;
     if (!document.hidden) {
       x.clearRect(0, 0, W, H);
-      x.fillStyle = document.documentElement.dataset.theme === "light" ? "rgba(120,150,190,.7)" : "rgba(255,255,255,.75)";
+      x.fillStyle = document.documentElement.dataset.theme === "light" ? "rgba(120,150,190,.7)" : "rgba(255,255,255,.9)";
       for (const f of flakes) {
         f.y += f.s; f.w += 0.01; f.x += Math.sin(f.w) * 0.3;
         if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; }
