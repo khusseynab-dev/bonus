@@ -84,9 +84,17 @@ export async function render(main, params) {
     const { el, close } = modal("Add onboarding", `<p class="muted" style="margin-top:0">Copy the whole form from the Reddy chat and paste it here.</p>
       <textarea id="pf" rows="10" placeholder="Project:Melbet\nSource:Cold Lead\nPlayer's Account ID:…"></textarea>
       <div id="pfPrev" style="margin-top:12px"></div>
-      <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" id="pfAdd" disabled>Add to report</button></div>`);
-    const ta = el.querySelector("#pf"), prev = el.querySelector("#pfPrev"), add = el.querySelector("#pfAdd");
+      <div class="row" style="margin-top:14px;justify-content:flex-end;align-items:center"><input id="pfUsd" type="number" min="0" step="0.01" placeholder="FD USD" style="width:130px"><button class="btn" id="pfAdd" disabled>Add to report</button></div>`);
+    const ta = el.querySelector("#pf"), prev = el.querySelector("#pfPrev"), add = el.querySelector("#pfAdd"), one = el.querySelector("#pfUsd");
     let forms = [];
+    const usd = {};                                   // FD USD typed per Player ID (kept while the text changes)
+    const okUsd = (v) => v !== "" && v != null && +v > 0 && +v <= 1e6;
+    const many = () => forms.filter((x) => x.f.player_id).length > 1;
+    const usdOf = (x) => many() ? usd[x.f.player_id] : one.value;
+    const check = () => {
+      const ok = forms.filter((x) => x.f.player_id);
+      add.disabled = !ok.length || !ok.every((x) => okUsd(usdOf(x)));
+    };
     const read = () => {
       forms = parseForms(ta.value).map((f) => {
         const country = matchList(L.countries, f.country), project = matchList(L.projects, f.project), source = matchList(L.sources, f.source);
@@ -100,27 +108,29 @@ export async function render(main, params) {
         if ([...main.querySelectorAll("#rows [name=player_id]")].some((x) => x.value.trim() === f.player_id)) warn.push("Already in this report – details will be attached to that row");
         return { f, country, project, source, warn };
       });
-      add.disabled = !forms.some((x) => x.f.player_id);
+      one.classList.toggle("hidden", many());
       add.textContent = forms.length > 1 ? `Add ${forms.length} onboardings` : "Add to report";
-      prev.innerHTML = forms.length ? `<div class="table-wrap"><table><thead><tr><th>Player ID</th><th>Country</th><th>Project</th><th>Source</th><th>TG / WhatsApp</th><th>Agent</th></tr></thead><tbody>
-        ${forms.map((x) => `<tr><td><b>${h(x.f.player_id || "–")}</b></td><td>${h(x.country?.name || x.f.country || "–")}</td><td>${h(x.project?.name || x.f.project || "–")}</td><td>${h(x.source?.name || x.f.source || "–")}</td><td>${h(contactOf(x.f) || "–")}</td><td>${h(x.f.full_name || "")}</td></tr>
-          ${x.warn.length ? `<tr><td colspan="6" class="msg warn" style="font-size:12.5px;padding-top:0">⚠ ${x.warn.map(h).join(" · ")}</td></tr>` : ""}`).join("")}
-        </tbody></table></div><p class="muted" style="font-size:12.5px;margin-bottom:0">FD method and FD USD are not in the form: fill them in the row.</p>` : (ta.value.trim() ? `<div class="msg warn">Could not read a form. Each line should look like “Label: value”.</div>` : "");
+      prev.innerHTML = forms.length ? `<div class="table-wrap"><table><thead><tr><th>Player ID</th><th>Country</th><th>Project</th><th>Source</th><th>TG / WhatsApp</th><th>Agent</th>${many() ? "<th>FD USD</th>" : ""}</tr></thead><tbody>
+        ${forms.map((x) => `<tr><td><b>${h(x.f.player_id || "–")}</b></td><td>${h(x.country?.name || x.f.country || "–")}</td><td>${h(x.project?.name || x.f.project || "–")}</td><td>${h(x.source?.name || x.f.source || "–")}</td><td>${h(contactOf(x.f) || "–")}</td><td>${h(x.f.full_name || "")}</td>${many() ? `<td>${x.f.player_id ? `<input class="pf-usd" data-p="${h(x.f.player_id)}" type="number" min="0" step="0.01" placeholder="FD USD" value="${h(usd[x.f.player_id] ?? "")}" style="width:110px">` : ""}</td>` : ""}</tr>
+          ${x.warn.length ? `<tr><td colspan="${many() ? 7 : 6}" class="msg warn" style="font-size:12.5px;padding-top:0">⚠ ${x.warn.map(h).join(" · ")}</td></tr>` : ""}`).join("")}
+        </tbody></table></div><p class="muted" style="font-size:12.5px;margin-bottom:0">${many() ? "Enter the FD USD of each one. " : ""}FD method is not in the form: choose it in the row.</p>` : (ta.value.trim() ? `<div class="msg warn">Could not read a form. Each line should look like “Label: value”.</div>` : "");
+      prev.querySelectorAll(".pf-usd").forEach((i) => i.addEventListener("input", () => { usd[i.dataset.p] = i.value; check(); }));
+      check();
     };
-    ta.addEventListener("input", read); setTimeout(() => ta.focus(), 30);
+    ta.addEventListener("input", read); one.addEventListener("input", check); setTimeout(() => ta.focus(), 30);
     add.addEventListener("click", () => {
       let n = 0;
       for (const x of forms) {
         if (!x.f.player_id) continue;
         const agent = { ...x.f };
         const same = [...main.querySelectorAll("#rows tr")].find((tr) => tr.querySelector("[name=player_id]").value.trim() === x.f.player_id);
-        if (same) { same._agent = agent; if (!same.querySelector(".agent-pill")) same.querySelector("td").insertAdjacentHTML("beforeend", `<span class="pill gold agent-pill">📇 ${h(agent.full_name || "agent details")}</span>`); continue; }
-        addRow({ player_id: x.f.player_id, country_id: x.country?.id, project_id: x.project?.id, source_id: x.source?.id, contact: contactOf(x.f).slice(0, 80) }, agent);
+        if (same) { same._agent = agent; const fu = same.querySelector("[name=fd_usd]"); if (fu && fu.value === "") fu.value = +usdOf(x); if (!same.querySelector(".agent-pill")) same.querySelector("td").insertAdjacentHTML("beforeend", `<span class="pill gold agent-pill">📇 ${h(agent.full_name || "agent details")}</span>`); continue; }
+        addRow({ player_id: x.f.player_id, country_id: x.country?.id, project_id: x.project?.id, source_id: x.source?.id, contact: contactOf(x.f).slice(0, 80), fd_usd: +usdOf(x) }, agent);
         main.querySelector("#rows tr:last-child [name=player_id]").dispatchEvent(new Event("change"));
         n++;
       }
       syncEmpty(); close();
-      toast(n ? `Added ${n} onboarding${n > 1 ? "s" : ""}. Fill FD method and FD USD, then submit.` : "Details attached");
+      toast(n ? `Added ${n} onboarding${n > 1 ? "s" : ""}. Choose the FD method, then submit.` : "Details attached");
       main.querySelector("#rows td.need select, #rows td.need input")?.focus();
     });
   }
