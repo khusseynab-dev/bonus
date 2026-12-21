@@ -23,7 +23,7 @@ const ROUTES = {
   tree:       { label: "MENA Tree", icon: "tree", show: () => inTreeDept(), load: () => import("./pages/tree.js") },
   "tree-history": { label: "Tree history", icon: "history", show: () => inTreeDept() && can("tree_history"), load: () => import("./pages/treehistory.js"), hidden: true },
   dashboard:  { label: "Dashboard", icon: "chart", show: () => true, load: () => import("./pages/dashboard.js") },
-  report:     { label: "Daily report", icon: "report", show: () => fillsReports(), load: () => import("./pages/report.js") },
+  report:     { label: "Daily report", icon: "report", show: () => true, load: () => import("./pages/report.js") },
   onboarding: { label: "My Onboarding", icon: "onb", show: () => fillsReports(), load: () => import("./pages/onboarding.js") },
   team:       { label: "Team", icon: "team", show: () => isGroupLead() || seesAll(), load: () => import("./pages/team.js") },
   agents:     { label: "Agents", icon: "agents", show: () => fillsReports() || can("see_agents"), load: () => import("./pages/agents.js") },
