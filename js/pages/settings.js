@@ -1,4 +1,4 @@
-import { dropOnbCache, db, state, h, q, pageHead, toast, errText, loadLists, loadPeople, memberName, fetchAll, PERMS, permsReady } from "../core.js";
+import { dropOnbCache, db, state, h, q, pageHead, toast, errText, loadLists, loadPeople, memberName, fetchAll, PERMS, permsReady, loadTargets, saveTarget, today, monthLabel } from "../core.js";
 
 const T = () => {
   const L = state.lists;
@@ -54,17 +54,31 @@ export async function render(main, params) {
     return `<input name="${k}" ${type === "int" ? 'type="number" min="0"' : ""} value="${h(v ?? "")}" ${k === key && r ? "readonly" : ""}>`;
   };
   const X = await import("../xmas.js");
+  const targets = await loadTargets();
   const xm = X.xmasMode();
   main.innerHTML = pageHead("Settings", "Lists used in the forms. A new department can get its own lists without code.") +
     `<div class="card row" style="align-items:center;gap:12px;margin-bottom:16px"><b>🎄 Christmas look</b>
       <select id="xmasMode" style="width:auto">${[["auto", `Automatic (15 Dec – 7 Jan)`], ["on", "On"], ["off", "Off"]].map(([v, l]) => `<option value="${v}" ${v === xm ? "selected" : ""}>${l}</option>`).join("")}</select>
       <span class="muted" style="font-size:13px">Snow, Santa hat and lights for everyone. ${X.xmasOn() ? "Showing now." : "Not showing now."}</span></div>` +
+    `<div class="card" style="margin-bottom:16px"><div class="row" style="align-items:center;gap:12px"><b>🎯 Monthly target (onboardings, all Sales)</b>
+      <input type="month" id="tgMonth" value="${today().slice(0, 7)}" style="width:auto"><input type="number" id="tgVal" min="0" step="1" placeholder="e.g. 400" style="width:120px">
+      <button class="btn sm" id="tgSave">Save target</button></div>
+      <div class="row" style="margin-top:10px;gap:6px" id="tgList">${Object.entries(targets).sort((a, b) => b[0].localeCompare(a[0])).map(([mo, v]) => `<span class="pill mute" data-mo="${mo}" style="cursor:pointer" title="Click to edit">${monthLabel(mo + "-01")}: ${v}</span>`).join("") || `<span class="muted" style="font-size:13px">No targets yet. It shows as a progress bar on Home.</span>`}</div></div>` +
     `<div class="tabs">${Object.entries(tables).map(([k, t]) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}">${t.label}</button>`).join("")}</div>
     <div class="card">${cfg.note ? `<p class="muted" style="font-size:13px;margin-top:0">${cfg.note}</p>` : ""}<div class="table-wrap"><table><thead><tr>${cfg.cols.map((c) => `<th>${c[1]}</th>`).join("")}<th></th></tr></thead><tbody>
       ${rows.map((r) => `<tr data-k="${h(r[key])}">${cfg.cols.map((c) => `<td>${cell(r, c)}</td>`).join("")}<td style="white-space:nowrap"><button class="btn plain sm" data-save>Save</button> <button class="btn danger sm" data-del title="Delete">✕</button></td></tr>`).join("")}
       <tr data-new>${cfg.cols.map((c) => `<td>${cell(null, c)}</td>`).join("")}<td><button class="btn sm" data-save>Add</button></td></tr>
     </tbody></table></div><p class="muted" style="font-size:12.5px">Tip: untick “Active” instead of deleting anything already used in reports.</p></div>${extra}`;
 
+  const tgM = main.querySelector("#tgMonth"), tgV = main.querySelector("#tgVal");
+  const fillT = () => (tgV.value = targets[tgM.value] ?? "");
+  fillT(); tgM.onchange = fillT;
+  main.querySelectorAll("#tgList [data-mo]").forEach((p) => (p.onclick = () => { tgM.value = p.dataset.mo; fillT(); tgV.focus(); }));
+  main.querySelector("#tgSave").onclick = async () => {
+    const v = Math.round(+tgV.value || 0);
+    if (!tgM.value) return toast("Choose a month", "error");
+    try { await saveTarget(tgM.value, v); toast(v ? `Target saved: ${v}` : "Target removed"); render(main, params); } catch (err) { toast(errText(err), "error"); }
+  };
   main.querySelector("#xmasMode").addEventListener("change", async (e) => {
     try { await X.setXmas(e.target.value); toast("Christmas look: " + e.target.selectedOptions[0].text); render(main, params); }
     catch (err) { toast(errText(err), "error"); e.target.value = X.xmasMode(); }

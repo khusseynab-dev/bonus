@@ -1,4 +1,4 @@
-import { titleOf, can, loadPresence, isOnline, seenLabel } from "../core.js";
+import { titleOf, can, loadPresence, isOnline, seenLabel, loadTargets } from "../core.js";
 import { db, state, h, q, today, addDays, monthStart, fmtNum, fmtDate, fmtUsd, pageHead, barChart, loadPeople, loadOnboardings, onbView, memberName, seesAll, isGroupLead, fillsReports, ROLE_LABEL } from "../core.js";
 
 export async function render(main) {
@@ -82,9 +82,11 @@ export async function render(main) {
           <div class="sub">Lead: ${lead ? h(memberName(lead, P)) : "–"} · Reports today: <b class="${r.every((y) => y.done) ? "gold-t" : ""}">${r.filter((y) => y.done).length}/${r.length}</b></div></div>`;
       }).join("");
       const totalMonth = view.filter((y) => y.o.fd_date >= ms).length;
+      const goal = (await loadTargets())[ms.slice(0, 7)] || 0;   // Settings → Monthly target
       const usd = view.filter((y) => y.o.fd_date >= ms).reduce((s, y) => s + (+y.o.fd_usd || 0), 0);
       html += `<div class="grid g4" style="margin-bottom:16px">
-        <div class="card gold kpi"><div class="lbl">All Sales · this month</div><div class="val">${totalMonth}</div><div class="sub">onboardings (first deposits)</div></div>
+        <div class="card gold kpi"><div class="lbl">All Sales · this month</div><div class="val">${totalMonth}${goal ? `<small> / ${goal}</small>` : ""}</div>
+          ${goal ? `<div class="bar"><i style="width:${Math.min(100, (100 * totalMonth) / goal)}%"></i></div><div class="sub">${totalMonth >= goal ? "Monthly target reached ✓" : `${Math.round((100 * totalMonth) / goal)}% of the target · ${goal - totalMonth} to go`}</div>` : `<div class="sub">onboardings (first deposits)${can("settings") ? ` · <a class="gold-t" href="#/settings">set a target</a>` : ""}</div>`}</div>
         <div class="card kpi"><div class="lbl">FD in USD · this month</div><div class="val">${fmtUsd(usd)}</div></div>
         <div class="card kpi"><div class="lbl">Reports today</div><div class="val">${teamMembers.length - missing.length}<small> / ${teamMembers.length}</small></div><div class="bar"><i style="width:${teamMembers.length ? (100 * (teamMembers.length - missing.length)) / teamMembers.length : 0}%"></i></div></div>
         <div class="card kpi"><div class="lbl">Today</div><div class="val">${view.filter((y) => y.o.fd_date === t).length}</div><div class="sub">onboardings entered today</div></div>

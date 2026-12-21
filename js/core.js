@@ -361,3 +361,16 @@ export function seenLabel(ts) {
   if (d.toDateString() === y.toDateString()) return "Yesterday " + d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   return d.toLocaleDateString("en-GB") + " " + d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
+
+// ---------- monthly onboarding targets (app_settings "target:YYYY-MM") ----------
+export async function loadTargets() {
+  const { data, error } = await db.from("app_settings").select("key,value").like("key", "target:%");
+  if (error) return {};
+  const out = {}; (data || []).forEach((r) => (out[r.key.slice(7)] = +r.value || 0)); return out;
+}
+export async function saveTarget(month, value) {
+  const key = "target:" + month;
+  const { error } = value ? await db.from("app_settings").upsert({ key, value: String(value), updated_at: new Date().toISOString() })
+                          : await db.from("app_settings").delete().eq("key", key);
+  if (error) throw error;
+}
