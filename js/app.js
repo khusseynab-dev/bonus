@@ -13,6 +13,7 @@ const ICON = {
   hr: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17c.6-2 2-3 3.5-3s2.9 1 3.5 3M15 9h3M15 13h3"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   agents: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17c.6-2 2-3 3.5-3s2.9 1 3.5 3M14 9h4M14 12h4M14 15h3"/><path d="M8 2v3M16 2v3"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
 };
 
@@ -26,6 +27,7 @@ const ROUTES = {
   onboarding: { label: "My Onboarding", icon: "onb", show: () => fillsReports(), load: () => import("./pages/onboarding.js") },
   team:       { label: "Team", icon: "team", show: () => isGroupLead() || seesAll(), load: () => import("./pages/team.js") },
   agents:     { label: "Agents", icon: "agents", show: () => fillsReports() || can("see_agents"), load: () => import("./pages/agents.js") },
+  news:       { label: "Announcements", icon: "bell", show: () => true, load: () => import("./pages/news.js"), hidden: true },
   search:     { label: "Search", icon: "search", show: () => true, load: () => import("./pages/search.js") },
   account:    { label: "My account", icon: "user", show: () => true, load: () => import("./pages/account.js") },
   sep:        { sep: "Admin", show: () => isAdmin() || isHR() || can("manage_members") || can("grant") || can("settings") },
@@ -132,7 +134,32 @@ async function start() {
   $("#side").classList.remove("hidden");
   buildNav();
   route();
+  checkNews(true);
+  setInterval(() => checkNews(false), 60000);
 }
+
+// Bell: unread announcements; an important unread one opens by itself once
+let newsShown = new Set();
+async function checkNews(first) {
+  const { data: anns, error } = await db.from("announcements").select("id,title,body,important,author,author_name,created_at").order("created_at", { ascending: false }).limit(100);
+  if (error) return;   // table missing until SQL v13 is run
+  const { data: reads } = await db.from("announcement_reads").select("announcement_id").eq("member_id", state.member.id);
+  const read = new Set((reads || []).map((r) => r.announcement_id));
+  const unread = anns.filter((a) => a.author !== state.member.id && !read.has(a.id));
+  const n = $("#bellN"), b = $("#burger");
+  n.textContent = unread.length > 9 ? "9+" : unread.length; n.classList.toggle("hidden", !unread.length);
+  b.classList.toggle("has-news", unread.length > 0);
+  const imp = unread.find((a) => a.important && !newsShown.has(a.id));
+  if (imp && !location.hash.startsWith("#/news")) {
+    newsShown.add(imp.id);
+    const { modal } = await import("./core.js");
+    const { el, close } = modal("📣 " + imp.title, `<p class="muted" style="margin-top:0">${h(imp.author_name || "")} · ${new Date(imp.created_at).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}</p>
+      <div style="white-space:pre-wrap;line-height:1.55">${h(imp.body)}</div><div class="row" style="margin-top:16px;justify-content:flex-end"><a class="btn plain sm" href="#/news">All announcements</a><button class="btn" id="annOk">Got it</button></div>`);
+    const done = async () => { await db.from("announcement_reads").insert({ announcement_id: imp.id }); close(); checkNews(false); };
+    el.querySelector("#annOk").onclick = done; el.querySelector("a.btn").onclick = () => close();
+  }
+}
+window.addEventListener("hive-news", () => checkNews(false));
 
 window.addEventListener("hashchange", route);
 $("#signOut").onclick = signOut;

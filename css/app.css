@@ -299,3 +299,18 @@ tr.click:hover td{background:rgba(245,179,1,.05)}
 .col-opt{display:flex;gap:8px;align-items:center;margin:0;padding:4px 0;text-transform:none;letter-spacing:0;font-size:13px;font-weight:500;color:var(--text);cursor:pointer}
 .bt-table tr.bt-saved td{background:rgba(123,216,143,.05)}
 .bt-ok.done{background:transparent;color:var(--ok);border:1px solid rgba(123,216,143,.4);box-shadow:none}
+/* announcements bell */
+.bell{margin-left:auto;position:relative;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;border:1px solid var(--line);color:var(--muted);text-decoration:none}
+.bell:hover{color:var(--gold);border-color:rgba(245,179,1,.45)}
+.bell svg{width:18px!important;height:18px!important;filter:none!important;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bell-n{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e5484d;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;line-height:1}
+.burger.has-news::after{content:"";position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#e5484d}
+.ann{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px;background:rgba(255,255,255,.02)}
+.ann.unread{border-color:rgba(245,179,1,.55);background:rgba(245,179,1,.05)}
+.ann.imp{box-shadow:inset 3px 0 0 #e5484d}
+.ann h3{margin:0 0 4px;font-size:16px}
+.ann .body{white-space:pre-wrap;line-height:1.55;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border-radius:999px;border:1px solid rgba(245,179,1,.45);background:rgba(245,179,1,.08);font-size:12.5px;margin:0 6px 6px 0}
+.chip button{border:0;background:none;color:var(--muted);cursor:pointer;font-size:13px;padding:0 3px}
+.pick-list{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 8px;margin-top:8px}
+.pick-list label{display:flex;gap:8px;align-items:center;margin:0;padding:5px 0;text-transform:none;letter-spacing:0;font-size:13px;font-weight:500;color:var(--text);cursor:pointer}

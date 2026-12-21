@@ -68,6 +68,7 @@ export const PERMS = [
   ["manage_members", "Manage members", "Approve or reject new accounts, set group, job title and access level"],
   ["grant", "Give access", "Turn these switches on or off for others (only the ones they have)"],
   ["see_agents", "See agent details", "Agents tab: names, phones, e-mails and locations of everyone's agents"],
+  ["announce", "Make announcements", "Send announcements to everyone or to people they tag"],
   ["bt_agents", "Add BT agents", "The “+ BT agent” button in the Daily report"],
   ["delete_records", "Delete records", "The ✕ on onboarding records and agent details"],
   ["edit_reports", "Edit any report", "Other people's reports and past days"],
