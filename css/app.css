@@ -314,3 +314,11 @@ tr.click:hover td{background:rgba(245,179,1,.05)}
 .chip button{border:0;background:none;color:var(--muted);cursor:pointer;font-size:13px;padding:0 3px}
 .pick-list{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 8px;margin-top:8px}
 .pick-list label{display:flex;gap:8px;align-items:center;margin:0;padding:5px 0;text-transform:none;letter-spacing:0;font-size:13px;font-weight:500;color:var(--text);cursor:pointer}
+
+/* ---------- Christmas look (js/xmas.js) – delete this block to remove it ---------- */
+.xmas-snow{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:5}
+.xmas-hat{position:absolute;left:4px;top:-10px;width:30px;height:24px;transform:rotate(-14deg);z-index:2;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
+.xmas-lights{display:flex;justify-content:space-between;padding:6px 10px 0;margin-top:-1px}
+.xmas-lights i{width:7px;height:10px;border-radius:50% 50% 45% 45%;background:var(--c);box-shadow:0 0 8px var(--c);animation:xmasBlink 1.4s ease-in-out infinite;animation-delay:var(--d)}
+@keyframes xmasBlink{0%,100%{opacity:1}50%{opacity:.25;box-shadow:none}}
+@media (prefers-reduced-motion:reduce){.xmas-lights i{animation:none}}

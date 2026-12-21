@@ -14,7 +14,9 @@ export async function render(main) {
   const mine = (x) => x.o.member_id === m.id || (m.employee_id && x.o.employee_id === m.employee_id);
   const reported = new Set(reports.filter((r) => r.submitted_at).map((r) => r.member_id + "|" + r.report_date));
 
-  let html = pageHead(`Hello, ${name}`, `${h(titleOf(m))}${m.group ? " · " + h(m.group.name) : ""} · ${new Date().toLocaleDateString("en-GB", { weekday: "long" })} ${fmtDate(t)}`,
+  const d0 = new Date(), ny = (d0.getMonth() === 11 && d0.getDate() >= 26) || (d0.getMonth() === 0 && d0.getDate() <= 7);
+  const hello = document.body.classList.contains("xmas") ? (ny ? "🎆 Happy New Year" : "🎄 Merry Christmas") : "Hello";   // seasonal (xmas.js)
+  let html = pageHead(`${hello}, ${name}`, `${h(titleOf(m))}${m.group ? " · " + h(m.group.name) : ""} · ${new Date().toLocaleDateString("en-GB", { weekday: "long" })} ${fmtDate(t)}`,
     fillsReports() ? `<a class="btn" href="#/report">Fill today's report</a>` : `<a class="btn" href="#/dashboard">Open dashboard</a>`);
 
   // ---------- personal block ----------

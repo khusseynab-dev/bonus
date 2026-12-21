@@ -53,13 +53,22 @@ export async function render(main, params) {
     if (type === "perms") return `<div class="perm-mini" data-perms="${k}">${PERMS.map(([p, label, hint]) => `<label title="${h(hint)}"><input type="checkbox" value="${p}" ${(v || []).includes(p) ? "checked" : ""}>${h(label)}</label>`).join("")}</div>`;
     return `<input name="${k}" ${type === "int" ? 'type="number" min="0"' : ""} value="${h(v ?? "")}" ${k === key && r ? "readonly" : ""}>`;
   };
+  const X = await import("../xmas.js");
+  const xm = X.xmasMode();
   main.innerHTML = pageHead("Settings", "Lists used in the forms. A new department can get its own lists without code.") +
+    `<div class="card row" style="align-items:center;gap:12px;margin-bottom:16px"><b>🎄 Christmas look</b>
+      <select id="xmasMode" style="width:auto">${[["auto", `Automatic (15 Dec – 7 Jan)`], ["on", "On"], ["off", "Off"]].map(([v, l]) => `<option value="${v}" ${v === xm ? "selected" : ""}>${l}</option>`).join("")}</select>
+      <span class="muted" style="font-size:13px">Snow, Santa hat and lights for everyone. ${X.xmasOn() ? "Showing now." : "Not showing now."}</span></div>` +
     `<div class="tabs">${Object.entries(tables).map(([k, t]) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}">${t.label}</button>`).join("")}</div>
     <div class="card">${cfg.note ? `<p class="muted" style="font-size:13px;margin-top:0">${cfg.note}</p>` : ""}<div class="table-wrap"><table><thead><tr>${cfg.cols.map((c) => `<th>${c[1]}</th>`).join("")}<th></th></tr></thead><tbody>
       ${rows.map((r) => `<tr data-k="${h(r[key])}">${cfg.cols.map((c) => `<td>${cell(r, c)}</td>`).join("")}<td style="white-space:nowrap"><button class="btn plain sm" data-save>Save</button> <button class="btn danger sm" data-del title="Delete">✕</button></td></tr>`).join("")}
       <tr data-new>${cfg.cols.map((c) => `<td>${cell(null, c)}</td>`).join("")}<td><button class="btn sm" data-save>Add</button></td></tr>
     </tbody></table></div><p class="muted" style="font-size:12.5px">Tip: untick “Active” instead of deleting anything already used in reports.</p></div>${extra}`;
 
+  main.querySelector("#xmasMode").addEventListener("change", async (e) => {
+    try { await X.setXmas(e.target.value); toast("Christmas look: " + e.target.selectedOptions[0].text); render(main, params); }
+    catch (err) { toast(errText(err), "error"); e.target.value = X.xmasMode(); }
+  });
   main.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => (location.hash = "#/settings?tab=" + b.dataset.tab)));
   main.querySelectorAll("[data-save]").forEach((b) => (b.onclick = async () => {
     const tr = b.closest("tr"), rec = {};

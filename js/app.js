@@ -133,6 +133,7 @@ async function start() {
   await loadLists();
   $("#side").classList.remove("hidden");
   buildNav();
+  await import("./xmas.js").then((x) => x.loadXmas()).catch(() => {});   // seasonal look (removable)
   route();
   checkNews(true);
   setInterval(() => checkNews(false), 60000);
