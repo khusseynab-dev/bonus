@@ -317,7 +317,7 @@ tr.click:hover td{background:rgba(245,179,1,.05)}
 
 /* ---------- Christmas look (js/xmas.js) – delete this block to remove it ---------- */
 .xmas-snow{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:5}
-.xmas-hat{position:absolute;left:18px;top:-4px;width:28px;height:22px;transform:rotate(30deg);z-index:2;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
+.xmas-hat{position:absolute;left:22px;top:-8px;width:24px;height:19px;transform:rotate(18deg);z-index:2;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
 .xmas-lights{display:flex;justify-content:space-between;padding:6px 10px 0;margin-top:-1px}
 .xmas-lights i{width:7px;height:10px;border-radius:50% 50% 45% 45%;background:var(--c);box-shadow:0 0 8px var(--c);animation:xmasBlink 1.4s ease-in-out infinite;animation-delay:var(--d)}
 @keyframes xmasBlink{0%,100%{opacity:1}50%{opacity:.25;box-shadow:none}}
