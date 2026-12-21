@@ -1,4 +1,4 @@
-import { db, state, h, q, pageHead, canEditEmployees, toast, errText, normTg, tgLink, ROLE_LABEL, titleOf, fmtDate, confirmBox } from "../core.js";
+import { db, state, h, q, pageHead, canEditEmployees, toast, errText, normTg, tgLink, ROLE_LABEL, titleOf, fmtDate, confirmBox, can } from "../core.js";
 
 // Work TG editor, also used on Employee records
 export async function tgEditor(container, employeeId, { canEdit = true } = {}) {
@@ -42,6 +42,7 @@ export async function render(main) {
         <h3 style="margin-top:22px">Work Telegram account(s)</h3>
         <div id="tgBox">${e ? "" : `<p class="muted">You can add your work Telegram once your account is linked.</p>`}</div>
         <p class="muted" style="font-size:12.5px">They appear on your card in the MENA Tree.</p>
+        <div id="boxCard"></div>
       </div>
       <div class="card"><h3>Role and access</h3><div class="form-grid" style="grid-template-columns:1fr 1fr">
         ${ro("Department", m.department?.name)}${ro("Job title", titleOf(m))}${ro("Group", m.group?.name)}
@@ -62,4 +63,24 @@ export async function render(main) {
     if (!error) { main.querySelector("#np1").value = main.querySelector("#np2").value = ""; }
   };
   if (e) await tgEditor(main.querySelector("#tgBox"), e.id);
+  if (e && can("edit_own_box")) await boxEditor(main.querySelector("#boxCard"), e.id);
+}
+
+// My card in the MENA Tree (switch: edit_own_box, SQL v19)
+async function boxEditor(el, employeeId) {
+  const { data } = await db.from("tree_nodes").select("id,name,title,reddy_id").eq("employee_id", employeeId).eq("kind", "person").limit(1);
+  const n = data?.[0];
+  if (!n) { el.innerHTML = `<h3 style="margin-top:22px">My card in the MENA Tree</h3><p class="muted">You don't have a card in the tree yet. Ask a tree editor to add you.</p>`; return; }
+  el.innerHTML = `<h3 style="margin-top:22px">My card in the MENA Tree</h3>
+    <div class="form-grid" style="grid-template-columns:1fr 1fr">
+      <div class="field"><label>Name on the card</label><input id="bxName" maxlength="60" value="${h(n.name || "")}"></div>
+      <div class="field"><label>Reddy ID</label><input id="bxReddy" inputmode="numeric" maxlength="15" value="${h(n.reddy_id || "")}"></div>
+      <div class="field" style="grid-column:1/-1"><label>Title</label><input id="bxTitle" maxlength="120" value="${h(n.title || "")}"></div>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="btn ghost sm" id="bxSave">Save my card</button><span class="msg" id="bxMsg"></span></div>`;
+  el.querySelector("#bxSave").onclick = async () => {
+    const msg = el.querySelector("#bxMsg");
+    const { error } = await db.rpc("update_my_tree_box", { p_name: el.querySelector("#bxName").value, p_title: el.querySelector("#bxTitle").value, p_reddy: el.querySelector("#bxReddy").value.trim() });
+    msg.className = error ? "msg error" : "msg ok"; msg.textContent = error ? errText(error) : "Saved ✓ – the tree shows it now";
+  };
 }

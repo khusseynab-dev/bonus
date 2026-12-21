@@ -68,6 +68,7 @@ export const PERMS = [
   ["manage_members", "Manage members", "Approve or reject new accounts, set group, job title and access level"],
   ["grant", "Give access", "Turn these switches on or off for others (only the ones they have)"],
   ["see_agents", "See agent details", "Agents tab: names, phones, e-mails and locations of everyone's agents"],
+  ["edit_own_box", "Edit own tree card", "Change the name, title and Reddy ID on their own MENA Tree card (My account)"],
   ["see_online", "See who's online", "Who has Hive open now, and when each person last had it open"],
   ["daily_summary", "Daily FD summary", "Gets the 11 PM bell message: today's onboardings by group and the month so far"],
   ["announce", "Make announcements", "Send announcements to everyone or to people they tag"],
