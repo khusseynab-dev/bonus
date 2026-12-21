@@ -137,6 +137,10 @@ async function start() {
   route();
   checkNews(true);
   setInterval(() => checkNews(false), 60000);
+  // "Hive is open" signal for Online now / Last seen (only while the tab is visible)
+  const ping = () => { if (!document.hidden) db.rpc("hive_ping").then(() => {}, () => {}); };
+  ping(); setInterval(ping, 120000);
+  document.addEventListener("visibilitychange", ping);
 }
 
 // Bell: unread announcements; an important unread one opens by itself once

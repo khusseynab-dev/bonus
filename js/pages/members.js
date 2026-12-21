@@ -1,4 +1,4 @@
-import { db, state, h, q, pageHead, loadPeople, memberName, ROLE_LABEL, titleOf, options, modal, toast, errText, isAdmin, canEditEmployees, fmtDate, withBusy, can, PERMS, myPerms, permsReady } from "../core.js";
+import { db, state, h, q, pageHead, loadPeople, memberName, ROLE_LABEL, titleOf, options, modal, toast, errText, isAdmin, canEditEmployees, fmtDate, withBusy, can, PERMS, myPerms, permsReady, loadPresence, isOnline, seenLabel } from "../core.js";
 
 export async function render(main, params) {
   const L = state.lists;
@@ -11,16 +11,17 @@ export async function render(main, params) {
     unlinked: ["Not linked", (m) => !m.employee_id && m.status !== "rejected"],
     closed: ["Rejected / deactivated", (m) => ["rejected", "deactivated"].includes(m.status)],
   };
+  const seen = can("see_online") ? await loadPresence() : null;   // null = no switch or SQL v18 not run
   const list = P.members.filter(tabs[tab][1]);
   const statusPill = (s) => `<span class="pill ${s === "active" ? "ok" : s === "pending" ? "warn" : "no"}">${s}</span>`;
   const noAccount = P.employees.filter((e) => !linked.has(e.id) && e.active);
 
   main.innerHTML = pageHead("Members", "Approve accounts, set job title, group and access", `<input id="mf" placeholder="Filter…" style="width:220px">`) +
     `<div class="tabs">${Object.entries(tabs).map(([k, [lbl, fn]]) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}">${lbl} (${P.members.filter(fn).length})</button>`).join("")}</div>
-    <div class="card"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Mailbox</th><th>Employee link</th><th>Job title</th><th>Access</th><th>Group</th><th>Status</th><th>Switches</th><th></th></tr></thead><tbody id="mt">
+    <div class="card"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Mailbox</th><th>Employee link</th><th>Job title</th><th>Access</th><th>Group</th><th>Status</th>${seen ? "<th>Last seen</th>" : ""}<th>Switches</th><th></th></tr></thead><tbody id="mt">
     ${list.map((m) => `<tr data-s="${h((memberName(m, P) + " " + m.email).toLowerCase())}"><td><b>${h(memberName(m, P))}</b></td><td class="muted">${h(m.email)}</td>
       <td>${m.employee_id ? `<span class="pill ok">${h(P.empById[m.employee_id]?.pc_login || "linked")}</span>` : `<span class="pill warn">Not linked</span>`}</td>
-      <td>${h(L.jobTitleById?.[m.title_id]?.name || "–")}</td><td class="muted">${h(ROLE_LABEL[m.role] || "–")}</td><td>${h(L.groupById[m.group_id]?.name || "–")}</td><td>${statusPill(m.status)}</td>
+      <td>${h(L.jobTitleById?.[m.title_id]?.name || "–")}</td><td class="muted">${h(ROLE_LABEL[m.role] || "–")}</td><td>${h(L.groupById[m.group_id]?.name || "–")}</td><td>${statusPill(m.status)}</td>${seen ? `<td style="white-space:nowrap;font-size:12.5px" class="${isOnline(seen[m.id]) ? "on-dot" : "muted"}" data-sort="${seen[m.id] || ""}">${isOnline(seen[m.id]) ? "● " : ""}${h(seenLabel(seen[m.id]))}</td>` : ""}
       <td class="muted" style="font-size:12.5px">${m.role === "admin" ? "all" : permsReady() ? ((m.perms || []).length ? (m.perms || []).length + " switches" : "–") : [m.can_edit_tree && "🌳", m.can_edit_employees && "🗂"].filter(Boolean).join(" ")}</td>
       <td><button class="btn ${m.status === "pending" ? "" : "plain"} sm" data-edit="${m.id}">${m.status === "pending" ? "Review" : "Edit"}</button></td></tr>`).join("") || `<tr><td colspan="9" class="empty">Nobody here</td></tr>`}
     </tbody></table></div></div>

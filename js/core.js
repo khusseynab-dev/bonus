@@ -68,6 +68,7 @@ export const PERMS = [
   ["manage_members", "Manage members", "Approve or reject new accounts, set group, job title and access level"],
   ["grant", "Give access", "Turn these switches on or off for others (only the ones they have)"],
   ["see_agents", "See agent details", "Agents tab: names, phones, e-mails and locations of everyone's agents"],
+  ["see_online", "See who's online", "Who has Hive open now, and when each person last had it open"],
   ["daily_summary", "Daily FD summary", "Gets the 11 PM bell message: today's onboardings by group and the month so far"],
   ["announce", "Make announcements", "Send announcements to everyone or to people they tag"],
   ["bt_agents", "Add BT agents", "The “+ BT agent” button in the Daily report"],
@@ -339,4 +340,23 @@ export function onbView(o, P) {
     project: L.projectById[o.project_id]?.name || "–",
     method: L.methodById[o.method_id]?.name || o.method_raw || "–",
   };
+}
+
+// ---------- who has Hive open (SQL v18) ----------
+export const ONLINE_MIN = 3;   // seen in the last 3 minutes = online now
+export async function loadPresence() {
+  const { data, error } = await db.rpc("presence_list");
+  if (error) return null;      // SQL v18 not run yet
+  const out = {}; (data || []).forEach((r) => (out[r.member_id] = r.last_seen)); return out;
+}
+export const isOnline = (ts) => !!ts && Date.now() - new Date(ts).getTime() < ONLINE_MIN * 60000;
+export function seenLabel(ts) {
+  if (!ts) return "Never";
+  if (isOnline(ts)) return "Online now";
+  const d = new Date(ts), mins = Math.round((Date.now() - d) / 60000);
+  if (mins < 60) return mins + " min ago";
+  if (mins < 24 * 60 && d.getDate() === new Date().getDate()) return "Today " + d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return "Yesterday " + d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleDateString("en-GB") + " " + d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }

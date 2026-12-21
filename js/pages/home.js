@@ -1,4 +1,4 @@
-import { titleOf } from "../core.js";
+import { titleOf, can, loadPresence, isOnline, seenLabel } from "../core.js";
 import { db, state, h, q, today, addDays, monthStart, fmtNum, fmtDate, fmtUsd, pageHead, barChart, loadPeople, loadOnboardings, onbView, memberName, seesAll, isGroupLead, fillsReports, ROLE_LABEL } from "../core.js";
 
 export async function render(main) {
@@ -18,6 +18,25 @@ export async function render(main) {
   const hello = document.body.classList.contains("xmas") ? (ny ? "🎆 Happy New Year" : "🎄 Merry Christmas") : "Hello";   // seasonal (xmas.js)
   let html = pageHead(`${hello}, ${name}`, `${h(titleOf(m))}${m.group ? " · " + h(m.group.name) : ""} · ${new Date().toLocaleDateString("en-GB", { weekday: "long" })} ${fmtDate(t)}`,
     fillsReports() ? `<a class="btn" href="#/report">Fill today's report</a>` : `<a class="btn" href="#/dashboard">Open dashboard</a>`);
+
+  // ---------- who has Hive open (switch: see_online) ----------
+  if (can("see_online")) {
+    const seen = await loadPresence();
+    if (seen) {
+      const act = P.members.filter((x) => x.status === "active" && x.id !== m.id);
+      const tday = new Date().toDateString();
+      const on = act.filter((x) => isOnline(seen[x.id]));
+      const todayOnly = act.filter((x) => !isOnline(seen[x.id]) && seen[x.id] && new Date(seen[x.id]).toDateString() === tday);
+      const not = act.filter((x) => !seen[x.id] || new Date(seen[x.id]).toDateString() !== tday);
+      const chip = (x) => `<span class="pill mute" title="${h(seenLabel(seen[x.id]))}">${h(memberName(x, P))}</span>`;
+      html += `<div class="card" style="margin-bottom:16px"><div class="spread"><h3 style="margin:0">Who has Hive open</h3>${can("manage_members") || can("grant") ? `<a class="gold-link" href="#/members?tab=active">Last seen of everyone →</a>` : ""}</div>
+        <div class="online-rows">
+          <div><b class="on-dot">● Online now (${on.length})</b> ${on.map(chip).join(" ") || '<span class="muted">Nobody</span>'}</div>
+          <div><b class="muted">Opened today (${todayOnly.length})</b> ${todayOnly.map(chip).join(" ") || '<span class="muted">–</span>'}</div>
+          <div><b class="muted">Not today (${not.length})</b> ${not.map(chip).join(" ") || '<span class="muted">–</span>'}</div>
+        </div></div>`;
+    }
+  }
 
   // ---------- personal block ----------
   if (fillsReports() && !seesAll() || m.role === "admin") {
