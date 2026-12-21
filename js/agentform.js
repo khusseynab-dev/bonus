@@ -10,7 +10,7 @@ const LABELS = [
   ["source", /^source$/],
   ["manager_in_form", /^(name of (the )?manager|manager( name)?)$/],
   ["full_name", /^(full ?name|name)$/],
-  ["player_id", /^(player'?s? )?(account )?id$|^player id$/],
+  ["player_id", /^((player'?s?|client'?s?|user)( account| acc)?|account|acc)( ?(id|number|no\.?|num|#))?( (number|no\.?))?$|^id( number)?$/],
   ["country", /^count(r)?y$/],
   ["region", /^region$/],
   ["city", /^city$/],
