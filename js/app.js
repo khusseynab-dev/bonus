@@ -14,6 +14,7 @@ const ICON = {
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   agents: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17c.6-2 2-3 3.5-3s2.9 1 3.5 3M14 9h4M14 12h4M14 15h3"/><path d="M8 2v3M16 2v3"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/>',
   history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
 };
 
@@ -26,6 +27,7 @@ const ROUTES = {
   report:     { label: "Daily report", icon: "report", show: () => true, load: () => import("./pages/report.js") },
   onboarding: { label: "My Onboarding", icon: "onb", show: () => fillsReports(), load: () => import("./pages/onboarding.js") },
   team:       { label: "Team", icon: "team", show: () => isGroupLead() || seesAll(), load: () => import("./pages/team.js") },
+  chats:      { label: "Lead chats", icon: "chat", show: () => !!state.lc, load: () => import("./pages/chats.js") },
   agents:     { label: "Agents", icon: "agents", show: () => fillsReports() || can("see_agents"), load: () => import("./pages/agents.js") },
   news:       { label: "Announcements", icon: "bell", show: () => true, load: () => import("./pages/news.js"), hidden: true },
   search:     { label: "Search", icon: "search", show: () => true, load: () => import("./pages/search.js") },
@@ -83,6 +85,7 @@ function buildNav() {
   const nav = $("#nav");
   nav.innerHTML = Object.entries(ROUTES).filter(([, r]) => !r.hidden && r.show()).map(([k, r]) =>
     r.sep ? `<div class="sep">${h(r.sep)}</div>` :
+    k === "chats" ? `<a href="#/chats" data-r="chats"${state.lc?.level === "control" ? ' target="_blank" title="Opens Lead chats control in a new tab"' : ""}><svg viewBox="0 0 24 24">${ICON[r.icon]}</svg>${h(r.label)}<span class="lc-n hidden" id="lcN"></span></a>` :
     `<a href="#/${k}" data-r="${k}"><svg viewBox="0 0 24 24">${ICON[r.icon]}</svg>${h(r.label)}</a>`).join("");
   const m = state.member;
   const name = m.employee?.name_en || m.full_name || m.email;
@@ -131,10 +134,13 @@ async function start() {
   if (m.status !== "active") return waitPage(m.status, session.user.email);
   state.member = m;
   await loadLists();
+  const LC = await import("./lc.js").catch(() => null);   // Lead chats add-on (removable)
+  if (LC) await LC.loadLc();
   $("#side").classList.remove("hidden");
   buildNav();
   await import("./xmas.js").then((x) => x.loadXmas()).catch(() => {});   // seasonal look (removable)
   route();
+  LC?.startLc();
   checkNews(true);
   setInterval(() => checkNews(false), 60000);
   // "Hive is open" signal for Online now / Last seen (only while the tab is visible)

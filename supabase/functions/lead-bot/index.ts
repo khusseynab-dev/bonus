@@ -4,7 +4,7 @@
 //   /webhook  Telegram → Hive (messages from leads). Checked with the webhook secret.
 //   /send     Hive → Telegram (a person's reply). Checked with the person's own Hive login.
 //   /setup    Connects the bot to this function (Lead chats control only).
-//   /tick     Sends Telegram nudges for new alerts (called every minute by the database).
+//   /tick     Sends Telegram nudges that are due (called every minute by the database; sends nothing new).
 //
 // Secrets (Supabase → Edge Functions → Secrets): TG_BOT_TOKEN, TG_WEBHOOK_SECRET.
 // SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
@@ -207,10 +207,7 @@ export async function handle(req) {
       await onUpdate(await req.json());
       return new Response("ok");                      // always ok, so Telegram doesn't resend
     }
-    if (path.endsWith("/tick")) {
-      if (!SECRET || req.headers.get("x-lc-secret") !== SECRET) return new Response("forbidden", { status: 403 });
-      return json({ nudged: await nudges() });
-    }
+    if (path.endsWith("/tick")) return json({ nudged: await nudges() });   // only sends nudges that are already due: safe to call any time
     const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     if (!jwt) return json({ error: "Please sign in" }, 401);
     if (path.endsWith("/send")) return await onSend(jwt, await req.json());

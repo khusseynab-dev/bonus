@@ -72,8 +72,12 @@ create table if not exists public.lc_leads (
   created_at timestamptz not null default now(),
   last_msg_at timestamptz not null default now(),
   last_in_at timestamptz,
-  last_out_at timestamptz
+  last_out_at timestamptz,
+  last_preview text,                                  -- start of the last message, for the chat list
+  last_dir text
 );
+alter table public.lc_leads add column if not exists last_preview text;
+alter table public.lc_leads add column if not exists last_dir text;
 create index if not exists lc_leads_assigned_idx on public.lc_leads (assigned_to, last_msg_at desc);
 create index if not exists lc_leads_waiting_idx on public.lc_leads (waiting_since) where waiting_since is not null;
 
@@ -261,6 +265,14 @@ language sql stable security definer set search_path = '' as $$
   select chat_name from public.lc_people where member_id = p_member
 $$;
 
+create or replace function public.lc_preview(p_kind text, p_body text, p_name text) returns text
+language sql immutable set search_path = '' as $$
+  select left(case p_kind when 'text' then coalesce(p_body, '') when 'photo' then '🖼 Photo' when 'voice' then '🎤 Voice message'
+    when 'audio' then '🎵 Audio' when 'video' then '🎥 Video' when 'document' then '📄 ' || coalesce(p_name, 'File')
+    when 'sticker' then coalesce(p_body, '🙂') else 'Message' end
+    || case when p_kind <> 'text' and coalesce(p_body, '') <> '' and p_kind <> 'sticker' then ' · ' || p_body else '' end, 120)
+$$;
+
 create or replace function public.lc_alert(p_member uuid, p_kind text, p_lead uuid, p_body text) returns void
 language sql security definer set search_path = '' as $$
   insert into public.lc_alerts (member_id, kind, lead_id, body)
@@ -351,15 +363,13 @@ begin
   values (l.id, 'in', coalesce(p_kind, 'text'), p_body, p_media_path, p_media_name, p_media_mime, p_tg_msg)
   returning id into mid;
   update public.lc_leads set unread = unread + 1, last_msg_at = now(), last_in_at = now(),
-         waiting_since = coalesce(waiting_since, now())
+         waiting_since = coalesce(waiting_since, now()), last_dir = 'in',
+         last_preview = public.lc_preview(coalesce(p_kind, 'text'), p_body, p_media_name)
    where id = l.id returning * into l;
 
   label := public.lc_lead_label(l.id);
   if not is_new then
-    perform public.lc_alert(l.assigned_to, 'reply', l.id, label || ' replied: ' ||
-      case coalesce(p_kind, 'text') when 'text' then left(coalesce(p_body, ''), 80)
-           when 'photo' then '🖼 Photo' when 'voice' then '🎤 Voice message' when 'video' then '🎥 Video'
-           when 'document' then '📄 ' || coalesce(p_media_name, 'File') else 'a message' end);
+    perform public.lc_alert(l.assigned_to, 'reply', l.id, label || ' replied: ' || left(l.last_preview, 80));
   end if;
 
   -- outside the person's working time: one automatic answer per 12 hours
@@ -395,7 +405,8 @@ begin
   insert into public.lc_messages (lead_id, dir, author, kind, body, media_path, media_name, media_mime, tg_message_id, reply_secs)
   values (p_lead, 'out', p_author, coalesce(p_kind, 'text'), p_body, p_media_path, p_media_name, p_media_mime, p_tg_msg, secs)
   returning id into mid;
-  update public.lc_leads set last_msg_at = now(), last_out_at = now(),
+  update public.lc_leads set last_msg_at = now(), last_out_at = now(), last_dir = 'out',
+         last_preview = public.lc_preview(coalesce(p_kind, 'text'), p_body, p_media_name),
          waiting_since = case when p_author is not null then null else waiting_since end,
          alerted_at = case when p_author is not null then null else alerted_at end,
          unread = case when p_author is not null then 0 else unread end,
@@ -658,6 +669,14 @@ do $$ begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
     perform cron.unschedule(jobid) from cron.job where jobname = 'hive-lc-unanswered';
     perform cron.schedule('hive-lc-unanswered', '* * * * *', 'select public.lc_check_unanswered()');
+    -- then ask the bot function to send the Telegram nudges that are due
+    if exists (select 1 from pg_available_extensions where name = 'pg_net') then
+      create extension if not exists pg_net;
+      perform cron.unschedule(jobid) from cron.job where jobname = 'hive-lc-nudges';
+      perform cron.schedule('hive-lc-nudges', '* * * * *',
+        $j$select net.http_post(url := 'https://kamzpngxwebtoaxgtmio.supabase.co/functions/v1/lead-bot/tick', body := '{}'::jsonb)
+           where exists (select 1 from public.lc_alerts where not nudged)$j$);
+    end if;
   end if;
 end $$;
 
@@ -665,6 +684,6 @@ commit;
 notify pgrst, 'reload schema';
 
 -- ---------- To remove Lead chats completely (only if you decide to) ----------
--- select cron.unschedule('hive-lc-unanswered');
+-- select cron.unschedule('hive-lc-unanswered'); select cron.unschedule('hive-lc-nudges');
 -- drop table public.lc_alerts, public.lc_messages, public.lc_events, public.lc_leads, public.lc_workday, public.lc_settings, public.lc_people cascade;
 -- (then delete the lc-media bucket in Storage, and the lc_* functions)
