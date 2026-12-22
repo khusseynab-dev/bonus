@@ -154,6 +154,7 @@ async function checkNews(first) {
   const n = $("#bellN"), b = $("#burger");
   n.textContent = unread.length > 9 ? "9+" : unread.length; n.classList.toggle("hidden", !unread.length);
   b.classList.toggle("has-news", unread.length > 0);
+  import("./sound.js").then((s) => s.ringFor(unread)).catch(() => {});   // 🔔 sound for new messages
   const imp = unread.find((a) => a.important && !newsShown.has(a.id));
   if (imp && !location.hash.startsWith("#/news")) {
     newsShown.add(imp.id);

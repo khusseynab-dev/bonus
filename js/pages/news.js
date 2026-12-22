@@ -13,7 +13,8 @@ export async function render(main) {
   const tCount = {}; targets.forEach((t) => (tCount[t.announcement_id] = (tCount[t.announcement_id] || 0) + 1));
   const unread = anns.filter((a) => a.author !== me.id && !reads.has(a.id));
 
-  main.innerHTML = pageHead("Announcements", "Messages sent to you, newest first", can("announce") ? `<button class="btn sm" id="newAnn">+ New announcement</button>` : "") +
+  const S = await import("../sound.js");
+  main.innerHTML = pageHead("Announcements", "Messages sent to you, newest first", `<div class="row" style="gap:8px"><button class="btn ghost sm" id="sndBtn" title="Sound when a new message arrives (this browser)">${S.soundOn() ? "🔔 Sound on" : "🔕 Sound off"}</button>${can("announce") ? `<button class="btn sm" id="newAnn">+ New announcement</button>` : ""}</div>`) +
     `<div class="card">${anns.length ? anns.map((a) => {
       const own = a.author === me.id, isNew = !own && !reads.has(a.id);
       return `<div class="ann${isNew ? " unread" : ""}${a.important ? " imp" : ""}" data-id="${a.id}">
@@ -30,6 +31,7 @@ export async function render(main) {
     window.dispatchEvent(new Event("hive-news"));
   }
 
+  main.querySelector("#sndBtn").onclick = (e) => { const on = !S.soundOn(); S.setSound(on); e.target.textContent = on ? "🔔 Sound on" : "🔕 Sound off"; if (on) S.chime(); };
   main.querySelector("#newAnn")?.addEventListener("click", () => compose(main));
   main.querySelectorAll("[data-readers]").forEach((b) => b.addEventListener("click", async () => {
     const rows = await q(db.rpc("announcement_readers", { p_id: +b.dataset.readers }));
