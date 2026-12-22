@@ -12,11 +12,32 @@ export async function render(main, params) {
     closed: ["Rejected / deactivated", (m) => ["rejected", "deactivated"].includes(m.status)],
   };
   const seen = can("see_online") ? await loadPresence() : null;   // null = no switch or SQL v18 not run
-  const list = P.members.filter(tabs[tab][1]);
+  // sort: name A–Z / tree order (top of the MENA Tree first) / job title (order in Settings → Job titles) / last seen
+  const sortBy = localStorage.getItem("hive-members-sort") || "name";
+  const nm = (m) => memberName(m, P).toLowerCase();
+  let treeIdx = {};
+  if (sortBy === "tree") {
+    const { data: nodes } = await db.from("tree_nodes").select("id,parent_id,employee_id,sort,name");
+    const kids = {}; (nodes || []).forEach((n) => (kids[n.parent_id || "root"] ||= []).push(n));
+    const ids = new Set((nodes || []).map((n) => n.id));
+    (nodes || []).forEach((n) => { if (n.parent_id && !ids.has(n.parent_id)) (kids.root ||= []).push(n); });
+    // level by level: heads first, then the people under them
+    let level = (kids.root || []), i = 0;
+    const order = (a, b) => (a.sort ?? 0) - (b.sort ?? 0) || (a.name || "").localeCompare(b.name || "");
+    while (level.length) { level.sort(order); const next = []; for (const n of level) { if (n.employee_id && treeIdx[n.employee_id] == null) treeIdx[n.employee_id] = i++; next.push(...(kids[n.id] || [])); } level = next; }
+  }
+  const jtSort = (m) => { const t = L.jobTitleById?.[m.title_id]; return t ? t.sort ?? 999 : 9999; };
+  const cmp = {
+    name: (a, b) => nm(a).localeCompare(nm(b)),
+    tree: (a, b) => (treeIdx[a.employee_id] ?? 1e9) - (treeIdx[b.employee_id] ?? 1e9) || nm(a).localeCompare(nm(b)),
+    title: (a, b) => jtSort(a) - jtSort(b) || nm(a).localeCompare(nm(b)),
+    seen: (a, b) => (seen?.[b.id] || "").localeCompare(seen?.[a.id] || "") || nm(a).localeCompare(nm(b)),
+  }[sortBy] || ((a, b) => nm(a).localeCompare(nm(b)));
+  const list = P.members.filter(tabs[tab][1]).sort(cmp);
   const statusPill = (s) => `<span class="pill ${s === "active" ? "ok" : s === "pending" ? "warn" : "no"}">${s}</span>`;
   const noAccount = P.employees.filter((e) => !linked.has(e.id) && e.active);
 
-  main.innerHTML = pageHead("Members", "Approve accounts, set job title, group and access", `<input id="mf" placeholder="Filter…" style="width:220px">`) +
+  main.innerHTML = pageHead("Members", "Approve accounts, set job title, group and access", `<div class="row" style="gap:8px"><select id="msort" style="width:auto" title="Sort">${[["name", "Sort: Name A–Z"], ["tree", "Sort: As in the MENA Tree"], ["title", "Sort: Job title"], ...(seen ? [["seen", "Sort: Last seen"]] : [])].map(([v, l]) => `<option value="${v}" ${v === sortBy ? "selected" : ""}>${l}</option>`).join("")}</select><input id="mf" placeholder="Filter…" style="width:220px"></div>`) +
     `<div class="tabs">${Object.entries(tabs).map(([k, [lbl, fn]]) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}">${lbl} (${P.members.filter(fn).length})</button>`).join("")}</div>
     <div class="card"><div class="table-wrap"><table><thead><tr><th>Name</th><th>Mailbox</th><th>Employee link</th><th>Job title</th><th>Access</th><th>Group</th><th>Status</th>${seen ? "<th>Last seen</th>" : ""}<th>Switches</th><th></th></tr></thead><tbody id="mt">
     ${list.map((m) => `<tr data-s="${h((memberName(m, P) + " " + m.email).toLowerCase())}"><td><b>${h(memberName(m, P))}</b></td><td class="muted">${h(m.email)}</td>
@@ -29,6 +50,7 @@ export async function render(main, params) {
       <div class="row">${noAccount.map((e) => `<span class="pill mute" title="${h(e.mailbox || "")}">${h(e.name_en)}</span>`).join("")}</div></div>` : ""}`;
 
   main.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => (location.hash = "#/members?tab=" + b.dataset.tab)));
+  main.querySelector("#msort").onchange = (e) => { localStorage.setItem("hive-members-sort", e.target.value); render(main, params); };
   main.querySelector("#mf").oninput = (e) => main.querySelectorAll("#mt tr[data-s]").forEach((tr) => tr.classList.toggle("hidden", !tr.dataset.s.includes(e.target.value.toLowerCase())));
   main.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => editMember(P.memById[b.dataset.edit], P, () => render(main, params))));
 }
