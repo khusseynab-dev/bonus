@@ -1,4 +1,4 @@
-import { titleOf, can, loadPresence, isOnline, seenLabel, loadTargets } from "../core.js";
+import { titleOf, can, loadPresence, isOnline, seenLabel, loadTargets, targetOf, targetBar, paceOf } from "../core.js";
 import { db, state, h, q, today, addDays, monthStart, fmtNum, fmtDate, fmtUsd, pageHead, barChart, loadPeople, loadOnboardings, onbView, memberName, seesAll, isGroupLead, fillsReports, ROLE_LABEL } from "../core.js";
 
 export async function render(main) {
@@ -42,7 +42,7 @@ export async function render(main) {
   if (fillsReports() && !seesAll() || m.role === "admin") {
     const myMonth = view.filter((x) => mine(x) && x.o.fd_date >= ms);
     const region = m.group?.region_id ? L.regionById[m.group.region_id] : null;
-    const min = region?.monthly_minimum || 0;
+    const min = targetOf(m), personal = m.monthly_target != null && m.monthly_target !== (region?.monthly_minimum || 0);
     const done = reported.has(m.id + "|" + t);
     const days = [...Array(7)].map((_, i) => addDays(from7, i));
     const series = days.map((d) => ({ label: new Date(d + "T00:00:00").toLocaleDateString("en-GB", { weekday: "short" }), value: view.filter((x) => mine(x) && x.o.fd_date === d).length }));
@@ -52,7 +52,7 @@ export async function render(main) {
         <div class="val" style="font-size:22px;margin-top:12px">${done ? `<span class="pill ok">✓ Submitted</span>` : `<span class="pill no">Not submitted</span>`}</div>
         <div class="sub">${done ? "You can still edit it until midnight (Moscow)." : `<a class="gold-t" href="#/report">Fill it now →</a>`}</div></div>
       <div class="card kpi"><div class="lbl">My onboardings · this month</div><div class="val">${myMonth.length}${min ? ` <small>/ ${min}</small>` : ""}</div>
-        ${min ? `<div class="bar"><i style="width:${Math.min(100, (100 * myMonth.length) / min)}%"></i></div><div class="sub">${region.name} minimum: ${min}${myMonth.length >= min ? " · reached ✓" : ` · ${min - myMonth.length} to go`}</div>` : `<div class="sub">${region ? "No minimum for " + h(region.name) : "No region set (ask an admin to set your group)"}</div>`}</div>
+        ${min ? `<div class="bar"><i style="width:${Math.min(100, (100 * myMonth.length) / min)}%"></i></div><div class="sub">${personal ? "Your target" : h(region?.name || "") + " minimum"}: ${min}${myMonth.length >= min ? " · reached ✓" : ` · ${min - myMonth.length} to go${(() => { const pc = paceOf(myMonth.length, min, t); return pc?.daysLeft ? ` · about ${Math.ceil(pc.left / pc.daysLeft * 10) / 10} a day` : ""; })()}`}</div>` : `<div class="sub">${region ? "No minimum for " + h(region.name) : "No region set (ask an admin to set your group)"}</div>`}</div>
       <div class="card kpi"><div class="lbl">FD in USD · this month</div><div class="val">${fmtUsd(fdUsd)}</div><div class="sub">Sum of first deposits you entered</div></div>
       <div class="card kpi"><div class="lbl">Reports · last 7 days</div><div class="val">${days.filter((d) => reported.has(m.id + "|" + d)).length}<small> / 7</small></div>
         <div class="sub">${days.map((d) => `<span title="${d}" style="color:${reported.has(m.id + "|" + d) ? "var(--ok)" : "#444"}">●</span>`).join(" ")}</div></div>
@@ -67,7 +67,7 @@ export async function render(main) {
     const missing = teamMembers.filter((x) => !reported.has(x.id + "|" + t));
     const rows = teamMembers.map((x) => {
       const cnt = view.filter((y) => y.o.fd_date >= ms && (y.o.member_id === x.id || (x.employee_id && y.o.employee_id === x.employee_id))).length;
-      const g = L.groupById[x.group_id]; const min = g?.region_id ? L.regionById[g.region_id]?.monthly_minimum : 0;
+      const g = L.groupById[x.group_id]; const min = targetOf(x);
       return { x, cnt, min, g, done: reported.has(x.id + "|" + t) };
     }).sort((a, b) => b.cnt - a.cnt);
 
@@ -96,8 +96,8 @@ export async function render(main) {
 
     html += `<div class="grid g2">
       <div class="card"><h3>${seesAll() ? "Sales managers" : "My team"} · this month</h3>
-        ${rows.length ? `<div class="table-wrap"><table><thead><tr><th>Name</th><th>Group</th><th class="n">Onboardings</th><th class="n">Minimum</th><th>Today</th></tr></thead><tbody>
-        ${rows.map((r) => `<tr><td>${h(memberName(r.x, P))}</td><td class="muted">${h(r.g?.name || "–")}</td><td class="n"><b>${r.cnt}</b></td><td class="n muted">${r.min || "–"}</td>
+        ${rows.length ? `<div class="table-wrap"><table><thead><tr><th>Name</th><th>Group</th><th>Onboardings / target</th><th>Today</th></tr></thead><tbody>
+        ${rows.map((r) => `<tr><td>${h(memberName(r.x, P))}</td><td class="muted">${h(r.g?.name || "–")}</td><td>${targetBar(r.cnt, r.min, t)}</td>
           <td>${r.done ? `<span class="pill ok">✓</span>` : `<span class="pill no">missing</span>`}</td></tr>`).join("")}</tbody></table></div>`
         : `<div class="empty">No active team members yet. An admin sets groups on the Members page.</div>`}</div>
       <div class="card"><h3>Haven't submitted today (${missing.length})</h3>

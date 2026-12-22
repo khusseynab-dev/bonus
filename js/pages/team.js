@@ -1,5 +1,5 @@
 import { LEAD_ROWS, LEAD_FIELDS, sumLeads, leadTotal, pct, reportBody } from "../leads.js";
-import { db, state, h, q, fetchAll, exportExcel, today, addDays, monthStart, fmtDate, fmtUsd, pageHead, loadPeople, loadOnboardings, onbView, memberName, seesAll, isAdmin, can, modal } from "../core.js";
+import { db, state, h, q, fetchAll, exportExcel, today, addDays, monthStart, fmtDate, fmtUsd, pageHead, loadPeople, loadOnboardings, onbView, memberName, seesAll, isAdmin, can, modal, targetOf, targetBar, regionMin } from "../core.js";
 
 export async function render(main, params) {
   const L = state.lists, me = state.member;
@@ -22,14 +22,14 @@ export async function render(main, params) {
     const list = people.filter((x) => (gid === null ? !x.group_id || !groupIds.includes(x.group_id) : x.group_id === gid));
     if (!list.length) return "";
     const g = L.groupById[gid];
-    const min = g?.region_id ? L.regionById[g.region_id]?.monthly_minimum : 0;
+    const min = g?.region_id ? L.regionById[g.region_id]?.monthly_minimum : 0;   // region minimum (default target)
     return `<div class="card" style="margin-bottom:16px"><div class="spread"><h3 style="margin:0">${h(g?.name || "No group")}</h3><span class="muted" style="font-size:12.5px">${min ? "Monthly minimum " + min : ""}</span></div>
-      <div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>Name</th><th>Report ${date === today() ? "today" : fmtDate(date)}</th><th class="n">Onboardings (month)</th><th class="n">FD USD (month)</th><th class="n">On that day</th><th class="n" title="Leads received / contacted on that day">Leads</th><th></th></tr></thead><tbody>
+      <div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>Name</th><th>Report ${date === today() ? "today" : fmtDate(date)}</th><th style="min-width:230px">Onboardings (month) / target</th><th class="n">FD USD (month)</th><th class="n">On that day</th><th class="n" title="Leads received / contacted on that day">Leads</th><th></th></tr></thead><tbody>
       ${list.map((x) => {
         const mine = view.filter((y) => y.o.member_id === x.id || (x.employee_id && y.o.employee_id === x.employee_id));
         const r = repBy[x.id];
         return `<tr><td>${h(memberName(x, P))}</td><td>${r?.submitted_at ? `<span class="pill ok">✓ ${new Date(r.submitted_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>` : `<span class="pill no">missing</span>`}</td>
-          <td class="n"><b>${mine.length}</b>${min ? ` <span class="muted">/ ${min}</span>` : ""}</td><td class="n">${fmtUsd(mine.reduce((s, y) => s + (+y.o.fd_usd || 0), 0))}</td>
+          <td>${targetBar(mine.length, targetOf(x), date)}${x.monthly_target != null && x.monthly_target !== regionMin(x) ? `<div class="muted" style="font-size:11.5px">Personal target</div>` : ""}</td><td class="n">${fmtUsd(mine.reduce((s, y) => s + (+y.o.fd_usd || 0), 0))}</td>
           <td class="n">${mine.filter((y) => y.o.fd_date === date).length}</td>
           <td class="n">${r ? `${leadTotal(r, "received")} <span class="muted">/ ${leadTotal(r, "contacted")}</span>` : "–"}</td>
           <td>${r ? `<button class="btn plain sm" data-r="${r.id}">View report</button>` : ""}</td></tr>`;

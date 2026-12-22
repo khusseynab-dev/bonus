@@ -1,4 +1,4 @@
-import { db, state, h, q, pageHead, loadPeople, memberName, ROLE_LABEL, titleOf, options, modal, toast, errText, isAdmin, canEditEmployees, fmtDate, withBusy, can, PERMS, myPerms, permsReady, loadPresence, isOnline, seenLabel } from "../core.js";
+import { db, state, h, q, pageHead, loadPeople, memberName, ROLE_LABEL, titleOf, options, modal, toast, errText, isAdmin, canEditEmployees, fmtDate, withBusy, can, PERMS, myPerms, permsReady, loadPresence, isOnline, seenLabel, hasTargetCol, regionMin } from "../core.js";
 
 export async function render(main, params) {
   const L = state.lists;
@@ -61,6 +61,7 @@ async function editMember(m, P, done) {
       ${L.jobTitles ? `<div class="field"><label>Job title (what people see)</label><select name="title_id" ${disM}>${options(L.jobTitles, m.title_id, { empty: "– same as access –" })}</select></div>` : ""}
       <div class="field"><label>Access level (what they can do)</label><select name="role" ${disM}><option value="">–</option>${Object.entries(ROLE_LABEL).filter(([k]) => admin || k !== "admin" || m.role === "admin").map(([k, v]) => `<option value="${k}" ${m.role === k ? "selected" : ""}>${v}</option>`).join("")}</select></div>
       <div class="field"><label>Group</label><select name="group_id" ${disM}>${options(L.groups, m.group_id, { empty: "No group" })}</select></div>
+      ${hasTargetCol() ? `<div class="field"><label>Monthly target (onboardings)</label><input type="number" name="monthly_target" min="0" max="10000" step="1" value="${m.monthly_target ?? ""}" placeholder="Region minimum: ${regionMin(m) || "none"}" ${disM}><small class="muted">Empty = region minimum (${regionMin(m) || "none"})</small></div>` : ""}
       <div class="field"><label>Start date</label><input type="date" name="start_date" value="${m.start_date || ""}" ${dis}></div>
       <div class="field"><label>Probation until</label><input type="date" name="probation_end" value="${m.probation_end || ""}" ${dis}></div>
     </div>
@@ -115,6 +116,7 @@ async function editMember(m, P, done) {
     if (ed) Object.assign(upd, { full_name: f("full_name").value.trim(), employee_id: +f("employee_id").value || null });
     if (mm) Object.assign(upd, { department_id: +f("department_id").value || null, role: f("role").value || null, group_id: +f("group_id").value || null });
     if (mm && f("title_id")) upd.title_id = +f("title_id").value || null;
+    if (mm && f("monthly_target")) upd.monthly_target = f("monthly_target").value === "" ? null : Math.round(+f("monthly_target").value);
     if (admin) Object.assign(upd, { start_date: f("start_date").value || null, probation_end: f("probation_end").value || null });
     if (admin && f("can_edit_tree")) Object.assign(upd, { can_edit_tree: f("can_edit_tree").checked, can_edit_employees: f("can_edit_employees").checked });
     if (gr && permsReady() && m.role !== "admin") {

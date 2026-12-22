@@ -282,7 +282,7 @@ export async function loadPeople(force = false) {
   if (peopleCache && !force) return peopleCache;
   const [employees, members] = await Promise.all([
     fetchAll(() => db.from("employees").select("id,name_en,reddy_id,pc_login,mailbox,active").order("name_en").order("id")),
-    fetchAll(() => db.from("members").select("id,email,full_name,status,role,group_id,employee_id,department_id,start_date,probation_end,can_edit_tree,can_edit_employees,created_at" + (state.lists.jobTitles ? ",title_id" : "") + (hasPermsCol() ? ",perms" : "")).order("full_name").order("id")),
+    fetchAll(() => db.from("members").select("id,email,full_name,status,role,group_id,employee_id,department_id,start_date,probation_end,can_edit_tree,can_edit_employees,created_at" + (state.lists.jobTitles ? ",title_id" : "") + (hasPermsCol() ? ",perms" : "") + (hasTargetCol() ? ",monthly_target" : "")).order("full_name").order("id")),
   ]);
   const empById = Object.fromEntries(employees.map((e) => [e.id, e]));
   const memById = Object.fromEntries(members.map((m) => [m.id, m]));
@@ -373,4 +373,26 @@ export async function saveTarget(month, value) {
   const { error } = value ? await db.from("app_settings").upsert({ key, value: String(value), updated_at: new Date().toISOString() })
                           : await db.from("app_settings").delete().eq("key", key);
   if (error) throw error;
+}
+
+// ---------- personal monthly target (SQL v20) ----------
+export const hasTargetCol = () => !!state.member && "monthly_target" in state.member;
+// the person's own number if set, else their group's region minimum
+export function regionMin(m) { const L = state.lists, g = m?.group_id ? L.groupById[m.group_id] : null; return (g?.region_id && L.regionById[g.region_id]?.monthly_minimum) || 0; }
+export function targetOf(m) { return m?.monthly_target != null ? m.monthly_target : regionMin(m); }
+// done / on track / behind, compared with how far into the month `date` is
+export function paceOf(cnt, target, date) {
+  if (!target) return null;
+  const d = new Date(date + "T00:00:00"), days = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  const isNow = date.slice(0, 7) === today().slice(0, 7);
+  const expected = isNow ? (target * d.getDate()) / days : target;
+  const left = Math.max(0, target - cnt), daysLeft = isNow ? days - d.getDate() + 1 : 0;
+  const status = cnt >= target ? "done" : cnt >= Math.floor(expected) ? "ok" : "behind";
+  return { status, expected: Math.round(expected), left, daysLeft };
+}
+export function targetBar(cnt, target, date) {
+  const p = paceOf(cnt, target, date);
+  if (!p) return `<b>${cnt}</b>`;
+  const label = p.status === "done" ? "Reached ✓" : p.status === "ok" ? `On track · ${p.left} to go` : `Behind · should be ~${p.expected}`;
+  return `<div class="tbar ${p.status}" title="Target ${target}${p.daysLeft ? ` · ${p.daysLeft} days left` : ""}"><div class="tbar-top"><b>${cnt}</b><span class="muted"> / ${target}</span><span class="tbar-l">${label}</span></div><div class="bar"><i style="width:${Math.min(100, (100 * cnt) / target)}%"></i></div></div>`;
 }
