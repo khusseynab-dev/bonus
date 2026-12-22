@@ -12,8 +12,10 @@
 
 const env = (k) => Deno.env.get(k) || "";
 const SB = env("SUPABASE_URL");
-const ANON = env("SUPABASE_ANON_KEY") || "sb_publishable_E2GFL-CiEh2u18LeNOO3CA__CDP0Haq";
-const SERVICE = env("SUPABASE_SERVICE_ROLE_KEY");
+// Works with the new keys (sb_publishable_ / sb_secret_) and the older ones.
+const firstKey = (name) => { try { const o = JSON.parse(env(name) || "{}"); return o.default || Object.values(o)[0] || ""; } catch { return ""; } };
+const ANON = env("SUPABASE_ANON_KEY") || firstKey("SUPABASE_PUBLISHABLE_KEYS") || "sb_publishable_E2GFL-CiEh2u18LeNOO3CA__CDP0Haq";
+const SERVICE = firstKey("SUPABASE_SECRET_KEYS") || env("SUPABASE_SERVICE_ROLE_KEY");
 const TOKEN = env("TG_BOT_TOKEN");
 const SECRET = env("TG_WEBHOOK_SECRET");
 const TG = env("TG_API") || "https://api.telegram.org";
