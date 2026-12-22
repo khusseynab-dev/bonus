@@ -634,6 +634,10 @@ do $$ declare f text; begin
 end $$;
 
 grant select on public.lc_people, public.lc_settings, public.lc_leads, public.lc_messages, public.lc_alerts, public.lc_events to authenticated;
+-- the bot's server function (service role) reads alerts/people/presence and adds file paths to messages
+grant select on public.lc_people, public.lc_alerts, public.lc_messages, public.member_presence to service_role;
+grant update (nudged) on public.lc_alerts to service_role;
+grant update (media_path, body) on public.lc_messages to service_role;
 
 -- ---------- Photos, voice notes and files (private storage) ----------
 do $$ begin
