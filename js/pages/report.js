@@ -1,4 +1,4 @@
-import { parseForms, matchList, sameManager, contactOf, AGENT_FIELDS } from "../agentform.js";
+import { parseForms, matchList, matchMethod, sameManager, contactOf, AGENT_FIELDS } from "../agentform.js";
 import { leadsGrid, wireLeadsGrid, readLeads, oldNotes, isSalesRole, reportBody } from "../leads.js";
 import { dropOnbCache, db, state, h, q, today, fmtDate, fmtUsd, options, pageHead, toast, errText, isAdmin, can, loadPeople, memberName, modal, withBusy, confirmBox } from "../core.js";
 
@@ -81,58 +81,88 @@ export async function render(main, params) {
   async function pasteForms() {
     const PP = P || await loadPeople(), emp = target?.employee_id ? PP.empById[target.employee_id] : null;
     const who = { full_name: target?.full_name, email: target?.email, emp_name: emp?.name_en, reddy_login: [emp?.pc_login, emp?.mailbox].filter(Boolean).join(" ") };
-    const { el, close } = modal("Add onboarding", `<p class="muted" style="margin-top:0">Copy the whole form from the Reddy chat and paste it here.</p>
-      <textarea id="pf" rows="10" placeholder="Project:Melbet\nSource:Cold Lead\nPlayer's Account ID:…"></textarea>
+    const { el, close } = modal("Add onboarding", `<p class="muted" style="margin-top:0">Copy the whole form from the Reddy chat and paste it here. <b>Add to report</b> saves it at once.</p>
+      <textarea id="pf" rows="10" placeholder="Project:Melbet\nSource:Cold Lead\nPlayer's Account ID:…\nFD method:Bank transfer (BT)"></textarea>
       <div id="pfPrev" style="margin-top:12px"></div>
-      <div class="row" style="margin-top:14px;justify-content:flex-end;align-items:center"><input id="pfUsd" type="number" min="0" step="0.01" placeholder="FD USD" style="width:130px"><button class="btn" id="pfAdd" disabled>Add to report</button></div>`);
-    const ta = el.querySelector("#pf"), prev = el.querySelector("#pfPrev"), add = el.querySelector("#pfAdd"), one = el.querySelector("#pfUsd");
+      <div class="row" style="margin-top:14px;justify-content:flex-end;align-items:center;gap:10px"><span class="msg" id="pfMsg"></span><button class="btn" id="pfAdd" disabled>Add to report</button></div>`);
+    el.style.maxWidth = "1000px";
+    const ta = el.querySelector("#pf"), prev = el.querySelector("#pfPrev"), add = el.querySelector("#pfAdd"), pmsg = el.querySelector("#pfMsg");
     let forms = [];
-    const usd = {};                                   // FD USD typed per Player ID (kept while the text changes)
+    const pick = {};                                  // what is chosen per Player ID (kept while the text changes)
     const okUsd = (v) => v !== "" && v != null && +v > 0 && +v <= 1e6;
-    const many = () => forms.filter((x) => x.f.player_id).length > 1;
-    const usdOf = (x) => many() ? usd[x.f.player_id] : one.value;
+    const FIELDS = [["country_id", "Country", L.countries], ["project_id", "Project", L.projects], ["source_id", "Source", L.sources], ["method_id", "FD method", L.methods]];
+    const missing = (x) => { const c = pick[x.f.player_id] || {}; return [...FIELDS.filter(([k]) => !c[k]).map(([, n]) => n), ...(okUsd(c.fd_usd) ? [] : ["FD USD"])]; };
     const check = () => {
       const ok = forms.filter((x) => x.f.player_id);
-      add.disabled = !ok.length || !ok.every((x) => okUsd(usdOf(x)));
+      add.disabled = !ok.length || ok.some((x) => missing(x).length);
+      add.textContent = ok.length > 1 ? `Add ${ok.length} onboardings` : "Add to report";
     };
     const read = () => {
       forms = parseForms(ta.value).map((f) => {
-        const country = matchList(L.countries, f.country), project = matchList(L.projects, f.project), source = matchList(L.sources, f.source);
+        const country = matchList(L.countries, f.country), project = matchList(L.projects, f.project), source = matchList(L.sources, f.source), method = matchMethod(L.methods, f.fd_method);
         const warn = [];
         if (!/^[0-9]{5,15}$/.test(f.player_id || "")) warn.push("No valid Player ID");
-        if (f.country && !country) warn.push(`Country “${f.country}” is not in the list – choose it in the row`);
+        if (f.country && !country) warn.push(`Country “${f.country}” is not in the list`);
         if (f.project && !project) warn.push(`Project “${f.project}” is not in the list`);
         if (f.source && !source) warn.push(`Source “${f.source}” is not in the list`);
+        if (f.fd_method && !method) warn.push(`FD method “${f.fd_method}” is not in the list`);
         if (f.manager_in_form && !sameManager(f.manager_in_form, who))
           warn.push(`The form says manager “${f.manager_in_form}”, but this report is for ${emp?.name_en || target?.full_name || "you"}`);
-        if ([...main.querySelectorAll("#rows [name=player_id]")].some((x) => x.value.trim() === f.player_id)) warn.push("Already in this report – details will be attached to that row");
-        return { f, country, project, source, warn };
+        if ([...main.querySelectorAll("#rows [name=player_id]")].some((x) => x.value.trim() === f.player_id)) warn.push("Already in this report – the details will be attached to it");
+        if (f.player_id && !pick[f.player_id]) pick[f.player_id] = { country_id: country?.id, project_id: project?.id, source_id: source?.id, method_id: method?.id, fd_usd: "" };
+        return { f, warn };
       });
-      one.classList.toggle("hidden", many());
-      add.textContent = forms.length > 1 ? `Add ${forms.length} onboardings` : "Add to report";
-      prev.innerHTML = forms.length ? `<div class="table-wrap"><table><thead><tr><th>Player ID</th><th>Country</th><th>Project</th><th>Source</th><th>TG / WhatsApp</th><th>Agent</th>${many() ? "<th>FD USD</th>" : ""}</tr></thead><tbody>
-        ${forms.map((x) => `<tr><td><b>${h(x.f.player_id || "–")}</b></td><td>${h(x.country?.name || x.f.country || "–")}</td><td>${h(x.project?.name || x.f.project || "–")}</td><td>${h(x.source?.name || x.f.source || "–")}</td><td>${h(contactOf(x.f) || "–")}</td><td>${h(x.f.full_name || "")}</td>${many() ? `<td>${x.f.player_id ? `<input class="pf-usd" data-p="${h(x.f.player_id)}" type="number" min="0" step="0.01" placeholder="FD USD" value="${h(usd[x.f.player_id] ?? "")}" style="width:110px">` : ""}</td>` : ""}</tr>
-          ${x.warn.length ? `<tr><td colspan="${many() ? 7 : 6}" class="msg warn" style="font-size:12.5px;padding-top:0">⚠ ${x.warn.map(h).join(" · ")}</td></tr>` : ""}`).join("")}
-        </tbody></table></div><p class="muted" style="font-size:12.5px;margin-bottom:0">${many() ? "Enter the FD USD of each one. " : ""}FD method is not in the form: choose it in the row.</p>` : (ta.value.trim() ? `<div class="msg warn">Could not read a form. Each line should look like “Label: value”.</div>` : "");
-      prev.querySelectorAll(".pf-usd").forEach((i) => i.addEventListener("input", () => { usd[i.dataset.p] = i.value; check(); }));
+      const sel = (x, k, list, name) => `<select class="pf-c" data-p="${h(x.f.player_id)}" data-k="${k}">${options(list, pick[x.f.player_id]?.[k], { empty: name })}</select>`;
+      prev.innerHTML = forms.length ? `<div class="table-wrap"><table><thead><tr><th>Player ID</th><th>Agent</th><th>Country</th><th>Project</th><th>Source</th><th>FD method</th><th>FD USD</th></tr></thead><tbody>
+        ${forms.map((x) => `<tr><td><b>${h(x.f.player_id || "–")}</b><div class="muted" style="font-size:12px">${h(contactOf(x.f) || "")}</div></td><td>${h(x.f.full_name || "")}</td>
+          ${x.f.player_id ? FIELDS.map(([k, n, list]) => `<td>${sel(x, k, list, n)}</td>`).join("") + `<td><input class="pf-c" data-p="${h(x.f.player_id)}" data-k="fd_usd" type="number" min="0" step="0.01" placeholder="FD USD" value="${h(pick[x.f.player_id]?.fd_usd ?? "")}" style="width:110px"></td>` : `<td colspan="5"></td>`}</tr>
+          ${x.warn.length ? `<tr><td colspan="7" class="msg warn" style="font-size:12.5px;padding-top:0">⚠ ${x.warn.map(h).join(" · ")}</td></tr>` : ""}`).join("")}
+        </tbody></table></div><p class="muted" style="font-size:12.5px;margin-bottom:0">Check each row and fill what is empty. The form's “FD method” line (Bank transfer (BT), Crypto, Other) is chosen for you when it matches the list.</p>` : (ta.value.trim() ? `<div class="msg warn">Could not read a form. Each line should look like “Label: value”.</div>` : "");
+      prev.querySelectorAll(".pf-c").forEach((i) => i.addEventListener(i.tagName === "SELECT" ? "change" : "input", () => { const c = pick[i.dataset.p]; c[i.dataset.k] = i.dataset.k === "fd_usd" ? i.value : +i.value || null; check(); }));
       check();
     };
-    ta.addEventListener("input", read); one.addEventListener("input", check); setTimeout(() => ta.focus(), 30);
-    add.addEventListener("click", () => {
-      let n = 0;
-      for (const x of forms) {
-        if (!x.f.player_id) continue;
-        const agent = { ...x.f };
-        const same = [...main.querySelectorAll("#rows tr")].find((tr) => tr.querySelector("[name=player_id]").value.trim() === x.f.player_id);
-        if (same) { same._agent = agent; const fu = same.querySelector("[name=fd_usd]"); if (fu && fu.value === "") fu.value = +usdOf(x); if (!same.querySelector(".agent-pill")) same.querySelector("td").insertAdjacentHTML("beforeend", `<span class="pill gold agent-pill">📇 ${h(agent.full_name || "agent details")}</span>`); continue; }
-        addRow({ player_id: x.f.player_id, country_id: x.country?.id, project_id: x.project?.id, source_id: x.source?.id, contact: contactOf(x.f).slice(0, 80), fd_usd: +usdOf(x) }, agent);
-        main.querySelector("#rows tr:last-child [name=player_id]").dispatchEvent(new Event("change"));
-        n++;
+    ta.addEventListener("input", read); setTimeout(() => ta.focus(), 30);
+    add.addEventListener("click", () => withBusy(add, async () => {
+      pmsg.className = "msg"; pmsg.textContent = "";
+      try {
+        const n = await saveForms(forms.filter((x) => x.f.player_id).map((x) => ({ f: x.f, c: pick[x.f.player_id] })));
+        syncEmpty(); close();
+        toast(`Saved ${n} onboarding${n > 1 ? "s" : ""} ✓`);
+      } catch (e) { pmsg.className = "msg error"; pmsg.textContent = errText(e); }
+    }));
+  }
+
+  // save pasted forms at once: a draft report is made if needed (it still has to be submitted at the end of the day)
+  async function saveForms(list) {
+    dropOnbCache();
+    if (!ctx.report) {
+      const { data, error } = await db.from("daily_reports").insert({ member_id: ctx.memberId, report_date: ctx.date, updated_at: new Date().toISOString() }).select().single();
+      if (error) throw error;
+      ctx.report = data;
+    }
+    const empId = ctx.target?.employee_id ?? null;
+    let n = 0;
+    for (const { f, c } of list) {
+      let tr = [...main.querySelectorAll("#rows tr")].find((r) => r.querySelector("[name=player_id]").value.trim() === f.player_id);
+      const rec = { fd_date: ctx.date, report_id: ctx.report.id, player_id: f.player_id, country_id: c.country_id, project_id: c.project_id, source_id: c.source_id, method_id: c.method_id, fd_usd: +c.fd_usd, contact: (contactOf(f) || "").slice(0, 80) || null };
+      let id = tr?.dataset.id ? +tr.dataset.id : null;
+      if (id) {
+        const { error } = await db.from("onboardings").update(rec).eq("id", id); if (error) throw new Error(`${f.player_id}: ${errText(error)}`);
+      } else {
+        if (can("edit_reports")) Object.assign(rec, { member_id: ctx.memberId, employee_id: empId });
+        const { data, error } = await db.from("onboardings").insert(rec).select("id").single();
+        if (error) throw new Error(`${f.player_id}: ${errText(error)}`);
+        id = data.id;
       }
-      syncEmpty(); close();
-      toast(n ? `Added ${n} onboarding${n > 1 ? "s" : ""}. Choose the FD method, then submit.` : "Details attached");
-      main.querySelector("#rows td.need select, #rows td.need input")?.focus();
-    });
+      const a = { player_id: f.player_id, onboarding_id: id, member_id: ctx.memberId, employee_id: empId, extra: f.extra || {} };
+      for (const [k] of AGENT_FIELDS) a[k] = f[k] ?? null;
+      const { error: ae } = await db.from("agents").upsert(a, { onConflict: "player_id" });
+      if (ae) toast(`Onboarding ${f.player_id} saved, but agent details were not: ${errText(ae)}`);
+      if (tr) tr.remove();
+      addRow({ id, ...rec }, null, ae ? f : null);
+      n++;
+    }
+    return n;
   }
 
   function syncBt() { main.querySelector("#btEmpty").classList.toggle("hidden", main.querySelectorAll("#btRows tr").length > 0); }
@@ -184,11 +214,12 @@ export async function render(main, params) {
 
   function syncEmpty() { main.querySelector("#onbEmpty").classList.toggle("hidden", main.querySelectorAll("#rows tr").length > 0); }
 
-  function addRow(o = {}, agent = null) {
+  function addRow(o = {}, agent = null, unsavedAgent = null) {
     const ro = editable ? "" : "disabled";
     const tr = document.createElement("tr");
     if (o.id) tr.dataset.id = o.id;
     if (agent) tr._agent = agent;
+    if (unsavedAgent) tr._agent = unsavedAgent;
     tr.innerHTML = `
       <td style="min-width:130px"><input name="player_id" inputmode="numeric" value="${h(o.player_id || "")}" placeholder="e.g. 123456789" ${ro}><div class="msg warn" style="font-size:12px;margin-top:4px"></div>${agent ? `<span class="pill gold agent-pill" title="The rest of the form goes to the Agents tab when you save">📇 ${h(agent.full_name || "agent details")}</span>` : ""}</td>
       <td style="min-width:130px"><select name="country_id" ${ro}>${options(L.countries, o.country_id, { empty: "Country" })}</select></td>
@@ -200,8 +231,13 @@ export async function render(main, params) {
       <td>${editable ? `<button class="btn danger sm" title="Remove">✕</button>` : ""}</td>`;
     main.querySelector("#rows").appendChild(tr);
     tr.querySelectorAll("select,input").forEach((el) => { if (agent && !el.value && el.name !== "contact") el.closest("td").classList.add("need"); el.addEventListener("input", () => el.value && el.closest("td").classList.remove("need")); });
-    tr.querySelector(".btn.danger")?.addEventListener("click", () => {
-      if (tr.dataset.id) { if (!confirmBox("Remove this onboarding?")) return; ctx.removed.push(+tr.dataset.id); }
+    tr.querySelector(".btn.danger")?.addEventListener("click", async () => {
+      if (tr.dataset.id) {
+        if (!confirmBox("Remove this onboarding?")) return;
+        const { error } = await db.from("onboardings").delete().eq("id", +tr.dataset.id);
+        if (error) { toast(errText(error)); return; }
+        dropOnbCache(); toast("Onboarding removed");
+      }
       tr.remove(); syncEmpty();
     });
     const pid = tr.querySelector('[name=player_id]'), contact = tr.querySelector('[name=contact]');

@@ -25,6 +25,7 @@ const LABELS = [
   ["whatsapp", /^(whats ?app|wa)( number| link)?$/],
   ["telegram", /^(telegram|tg)( link| username)?$/],
   ["language", /^(preferred )?language$/],
+  ["fd_method", /^((fd|first deposit|deposit|payment) ?method|method( of (fd|deposit|payment))?)$/],
 ];
 
 const keyOf = (label) => {
@@ -89,6 +90,14 @@ export function sameManager(formName, person) {
   if (!hay.length) return true;
   const near = (a, b) => a === b || (a.length >= 5 && b.length >= 5 && a.slice(0, 5) === b.slice(0, 5)) || (a.length >= 4 && b.startsWith(a)) || (b.length >= 4 && a.startsWith(b));
   return words.some((w) => hay.some((x) => near(w, x)));
+}
+
+// FD method in the form: "Bank transfer (BT)", "BT", "Crypto", "Other"…
+export function matchMethod(list, value) {
+  const v = norm(value); if (!v) return null;
+  const items = list.filter((x) => x.active !== false);
+  if (/^(bt|bank|bank transfer)$/.test(v)) return items.find((x) => /bank transfer/.test(norm(x.name))) || null;
+  return matchList(list, value);
 }
 
 // what goes into the onboarding "TG / WhatsApp" box
