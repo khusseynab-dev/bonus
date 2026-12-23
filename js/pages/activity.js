@@ -3,10 +3,13 @@
 // The database (SQL v24) checks every rule again.
 import { db, state, h, q, pageHead, toast, errText, modal, withBusy, exportExcel, fmtNum } from "../core.js";
 
-const STATUS = [["activated", "Activated", "#c9a7ff"], ["active", "Active", "#7bd88f"], ["no_video", "Not verified video", "#ffb86b"],
-  ["not_on_reddy", "Not showing on Reddy", "#7fb3ff"], ["stopped", "Stopped", "#ff7b7b"]];
-const ST = Object.fromEntries(STATUS.map(([k, l, c]) => [k, { l, c }]));
+// statuses come from the admin's list (SQL v25): [key, label, color, active]
+let STATUS = [], ST = {};
+const setStatuses = (list) => { STATUS = (list || []).map((x) => [x.key, x.label, x.color, x.active]); ST = Object.fromEntries(STATUS.map(([k, l, c]) => [k, { l, c }])); };
+const stLabel = (k) => ST[k]?.l || k;
+const stOptions = (cur) => STATUS.filter(([k, , , a]) => a || k === cur).map(([k, l]) => `<option value="${k}"${k === cur ? " selected" : ""}>${h(l)}</option>`).join("");
 const START = "2026-12-01";   // the first month of Agent activity
+const ACTIVE = ["active", "activated", "working"], STOPPED = ["stopped", "stopped_not_showing", "block_admin", "blocked_security"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const MON = MONTHS.map((m) => m.slice(0, 3));
 const iso = (y, m, d) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
@@ -24,6 +27,7 @@ function periods(month) {                       // 1-5, 6-10, 11-15, 16-20, 21-2
 let A;   // page state
 export async function render(main, params, alive) {
   const me = await q(db.rpc("aa_me"));
+  setStatuses(me.statuses);
   const today = me.today, thisMonth = today.slice(0, 8) + "01", lastMonth = addMonths(thisMonth, -1);
   A = { me, today, thisMonth, lastMonth, month: params.get("m") || thisMonth, tab: params.get("tab") || (me.viewer ? "dash" : "fill"),
     team: params.get("team") ?? (me.viewer ? "" : String(me.team_id ?? "")), rows: [], search: "", country: "", status: "", sort: "date", period: null, onlyEmpty: false };
@@ -32,7 +36,7 @@ export async function render(main, params, alive) {
     return;
   }
   A.history = (await q(db.rpc("aa_months"))).map((d) => d.slice(0, 10)).filter((d) => d !== thisMonth && d !== lastMonth);
-  const tabs = me.viewer ? [["dash", "Dashboard"], ["fill", "Agents"], ...(me.admin ? [["teams", "Accounting teams"]] : [])] : [];
+  const tabs = me.viewer ? [["dash", "Dashboard"], ["fill", "Agents"], ...(me.admin ? [["teams", "Settings"]] : [])] : [];
   const sub = me.viewer ? "Filled by Accounting · visible only to the admin, heads and people with “See agent activity”"
     : `You see only <b class="gold-t">${h(me.team)}</b> agents. Each month lists the agents who made their first deposit that month; they appear here by themselves.`;
   main.innerHTML = pageHead("Agent activity", sub) +
@@ -93,7 +97,7 @@ function fill(body) {
     <div class="row" style="gap:8px;flex-wrap:wrap;margin:12px 0">
       <input id="aaQ" placeholder="Search agent ID, name or manager" value="${h(A.search)}" style="width:260px">
       <select id="aaC" style="width:auto"><option value="">All countries</option>${[...new Set(A.rows.map((r) => r.country_id))].map((c) => `<option value="${c}"${String(c) === A.country ? " selected" : ""}>${h(countryName(c))}</option>`).join("")}</select>
-      <select id="aaS" style="width:auto"><option value="">All statuses</option>${STATUS.map(([k, l]) => `<option value="${k}"${k === A.status ? " selected" : ""}>${l}</option>`).join("")}<option value="none"${A.status === "none" ? " selected" : ""}>No status yet</option></select>
+      <select id="aaS" style="width:auto"><option value="">All statuses</option>${STATUS.filter(([k, , , a]) => a || A.rows.some((r) => r.status === k)).map(([k, l]) => `<option value="${k}"${k === A.status ? " selected" : ""}>${h(l)}</option>`).join("")}<option value="none"${A.status === "none" ? " selected" : ""}>No status yet</option></select>
       <label class="row" style="gap:6px;margin:0;text-transform:none;letter-spacing:0"><input type="checkbox" id="aaE"${A.onlyEmpty ? " checked" : ""} style="width:16px;height:16px"> Not filled in ${sel.label} (${inSel.length - done})</label>
       <select id="aaSort" style="width:auto">${[["date", "Sort: first deposit date"], ["name", "Sort: agent name"], ["country", "Sort: country"], ["manager", "Sort: sales manager"]].map(([k, l]) => `<option value="${k}"${k === A.sort ? " selected" : ""}>${l}</option>`).join("")}</select>
       <span style="flex:1"></span>
@@ -114,8 +118,8 @@ function fill(body) {
         if (editable && openCell(r, p)) return `<td class="n${p.start === A.period ? " aa-sel" : ""}"><input class="aa-in" data-per="${p.start}" inputmode="decimal" value="${num(v)}"></td>`;
         return `<td class="n${p.start === A.period ? " aa-sel" : ""}">${v == null ? (p.end >= A.today ? "" : '<span class="muted">·</span>') : fmtNum(+v, 2).replace(/\.00$/, "")}</td>`; }).join("")}
       <td class="n"><b>${fmtNum(total(r), 2).replace(/\.00$/, "")}</b></td>
-      <td>${editable ? `<select class="aa-st"><option value="">Choose status</option>${STATUS.map(([k, l]) => `<option value="${k}"${k === r.status ? " selected" : ""}>${l}</option>`).join("")}</select>`
-        : r.status ? `<span style="color:${ST[r.status].c}">● ${ST[r.status].l}</span>` : '<span class="muted">–</span>'}</td></tr>`).join("")
+      <td>${editable ? `<select class="aa-st"><option value="">Choose status</option>${stOptions(r.status)}</select>`
+        : r.status ? `<span style="color:${ST[r.status]?.c || "inherit"}">● ${h(stLabel(r.status))}</span>` : '<span class="muted">–</span>'}</td></tr>`).join("")
       || `<tr><td colspan="20" class="empty">${A.rows.length ? "Nothing matches." : "No agents this month yet. They appear here by themselves after their first deposit."}</td></tr>`;
   };
   const tb = body.querySelector("#aaRows");
@@ -154,7 +158,7 @@ function fill(body) {
   body.querySelector("#aaSort").onchange = (e) => { A.sort = e.target.value; draw(); };
   body.querySelector("#aaExp").onclick = () => exportExcel(`hive-agent-activity-${A.month.slice(0, 7)}.xlsx`, { [monthName(A.month)]: A.rows.map((r) => ({
     "Agent ID": r.player_id, Agent: r.agent || "", Country: countryName(r.country_id), "Sales manager": r.manager || "", ...(A.me.viewer ? { Team: teamName(r.team_id) } : {}),
-    "First deposit": r.fd_date, ...Object.fromEntries(P.map((p) => [p.label, r.vals?.[p.start] ?? ""])), Month: total(r), Status: r.status ? ST[r.status].l : "" })) });
+    "First deposit": r.fd_date, ...Object.fromEntries(P.map((p) => [p.label, r.vals?.[p.start] ?? ""])), Month: total(r), Status: r.status ? stLabel(r.status) : "" })) });
   body.querySelector("#aaPaste")?.addEventListener("click", () => paste(body, sel));
 }
 function addDay(d, n = 1) { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
@@ -166,8 +170,10 @@ function paste(body, sel) {
     <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="aaPGo" disabled>Save</button></div>`);
   const ta = el.querySelector("#aaP"), pv = el.querySelector("#aaPv"), go = el.querySelector("#aaPGo");
   let items = [];
-  const stOf = (t) => { const v = String(t || "").toLowerCase().replace(/[^a-z]/g, ""); if (!v) return undefined;
-    return { activated: "activated", active: "active", stopped: "stopped", notvervideo: "no_video", notverifiedvideo: "no_video", novideo: "no_video", notshowingonreddy: "not_on_reddy", notonreddy: "not_on_reddy" }[v] ?? null; };
+  const norm = (t) => String(t || "").toLowerCase().replace(/[^a-z]/g, "");
+  const ALIAS = { notvervideo: "no_video", novideo: "no_video", notonreddy: "not_on_reddy", working: "working", workingatleastthelastdays: "working" };
+  const stOf = (t) => { const v = norm(t); if (!v) return undefined;
+    return STATUS.find(([k, l, , a]) => a && (norm(l) === v || norm(k) === v))?.[0] ?? ALIAS[v] ?? null; };
   ta.oninput = () => {
     const bad = [];
     items = ta.value.split(/\r?\n/).map((l) => l.split(/\t|;|,(?=\s*\d)/).map((x) => x.trim())).filter((c) => c[0]).map((c) => {
@@ -203,17 +209,18 @@ function dash(body) {
   const lastP = [...P].reverse().find(filled);
   const zero = lastP ? R.filter((r) => openCell(r, lastP) && r.vals?.[lastP.start] != null && +r.vals[lastP.start] === 0).length : 0;
   const month = R.reduce((a, r) => a + total(r), 0), cnt = (k) => R.filter((r) => r.status === k).length;
+  const act = R.filter((r) => ACTIVE.includes(r.status)).length;
   const maxP = Math.max(1, ...P.map((p) => sum(R, p)));
   const group = (key) => Object.values(R.reduce((m, r) => { const k = key(r) || "–"; (m[k] ||= { k, rs: [] }).rs.push(r); return m; }, {})).sort((a, b) => b.rs.reduce((s, r) => s + total(r), 0) - a.rs.reduce((s, r) => s + total(r), 0));
   const tbl = (title, key) => `<div class="card" style="margin-top:14px"><h3 style="margin:0 0 10px">${title}</h3><div class="table-wrap"><table><thead><tr><th>${title.replace("By ", "")}</th><th class="n">Agents</th><th class="n">Active</th><th class="n">Stopped</th><th class="n">Deposits this month</th>${lastP ? `<th class="n">0 in ${lastP.label}</th>` : ""}</tr></thead><tbody>
-    ${group(key).map((g) => `<tr><td>${h(g.k)}</td><td class="n">${g.rs.length}</td><td class="n">${g.rs.filter((r) => r.status === "active" || r.status === "activated").length}</td><td class="n">${g.rs.filter((r) => r.status === "stopped").length}</td><td class="n gold-t">${usd(g.rs.reduce((s, r) => s + total(r), 0))}</td>${lastP ? `<td class="n">${g.rs.filter((r) => openCell(r, lastP) && r.vals?.[lastP.start] != null && +r.vals[lastP.start] === 0).length}</td>` : ""}</tr>`).join("") || `<tr><td colspan="6" class="empty">No agents.</td></tr>`}</tbody></table></div></div>`;
+    ${group(key).map((g) => `<tr><td>${h(g.k)}</td><td class="n">${g.rs.length}</td><td class="n">${g.rs.filter((r) => ACTIVE.includes(r.status)).length}</td><td class="n">${g.rs.filter((r) => STOPPED.includes(r.status)).length}</td><td class="n gold-t">${usd(g.rs.reduce((s, r) => s + total(r), 0))}</td>${lastP ? `<td class="n">${g.rs.filter((r) => openCell(r, lastP) && r.vals?.[lastP.start] != null && +r.vals[lastP.start] === 0).length}</td>` : ""}</tr>`).join("") || `<tr><td colspan="6" class="empty">No agents.</td></tr>`}</tbody></table></div></div>`;
   body.innerHTML = monthBar() + `<div class="aa-kpis">
       <div class="kpi"><span>Agents this month</span><b>${R.length}</b></div><div class="kpi"><span>Deposits this month</span><b class="gold-t">${usd(month)}</b></div>
-      <div class="kpi"><span>Active + Activated</span><b>${cnt("active") + cnt("activated")}${R.length ? ` · ${Math.round((cnt("active") + cnt("activated")) * 100 / R.length)}%` : ""}</b></div>
-      <div class="kpi"><span>Stopped</span><b>${cnt("stopped")}</b></div><div class="kpi"><span>0 deposits ${lastP ? "in " + lastP.label : "last period"}</span><b class="${zero ? "aa-red" : ""}">${zero}</b></div></div>
+      <div class="kpi"><span>Active, Activated, Working</span><b>${act}${R.length ? ` · ${Math.round(act * 100 / R.length)}%` : ""}</b></div>
+      <div class="kpi"><span>Stopped or blocked</span><b>${R.filter((r) => STOPPED.includes(r.status)).length}</b></div><div class="kpi"><span>0 deposits ${lastP ? "in " + lastP.label : "last period"}</span><b class="${zero ? "aa-red" : ""}">${zero}</b></div></div>
     <div class="aa-grid"><div class="card"><h3 style="margin:0 0 10px">Deposits per period</h3><table><tbody>${P.map((p) => `<tr><td style="width:90px">${p.label} ${MON.at(+A.month.slice(5, 7) - 1)}</td>
         ${filled(p) ? `<td style="width:60%"><div class="aa-bar" style="width:${Math.max(2, sum(R, p) * 100 / maxP)}%"></div></td><td class="n">${usd(sum(R, p))}</td>` : `<td colspan="2" class="muted">${p.end >= A.today ? "not ended yet" : "not filled yet"}</td>`}</tr>`).join("")}</tbody></table></div>
-      <div class="card"><h3 style="margin:0 0 10px">Status of agents</h3><table><tbody>${STATUS.map(([k, l, c]) => `<tr><td style="color:${c}">● ${l}</td><td class="n">${cnt(k)}</td></tr>`).join("")}<tr><td class="muted">● No status yet</td><td class="n">${R.filter((r) => !r.status).length}</td></tr></tbody></table></div></div>
+      <div class="card"><h3 style="margin:0 0 10px">Status of agents</h3><table><tbody>${STATUS.filter(([k, , , a]) => a || cnt(k)).map(([k, l, c]) => `<tr><td style="color:${c}">● ${h(l)}</td><td class="n">${cnt(k)}</td></tr>`).join("")}<tr><td class="muted">● No status yet</td><td class="n">${R.filter((r) => !r.status).length}</td></tr></tbody></table></div></div>
     ${tbl("By sales manager", (r) => r.manager)}${A.team === "" ? tbl("By accounting team", (r) => teamName(r.team_id)) : ""}`;
   wireMonthBar(body, dash);
 }
@@ -222,11 +229,42 @@ function dash(body) {
 async function teams(body) {
   const S = await q(db.rpc("aa_setup")), T = A.me.teams;
   const opts = (sel, none) => `<option value="">${none}</option>${T.map((t) => `<option value="${t.id}"${t.id === sel ? " selected" : ""}>${h(t.name)}</option>`).join("")}`;
-  body.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">Accountants</h3><p class="muted" style="margin:0 0 10px;font-size:13px">People with the <b>Accounting</b> access level (set in Members). Choose the team each one fills.</p>
+  body.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">Statuses</h3><p class="muted" style="margin:0 0 10px;font-size:13px">The statuses accountants choose from. Rename one by editing its name. A removed status that agents already have is only hidden: their results keep it.</p>
+    <table><tbody id="aaStl"></tbody></table>
+    <div class="row" style="gap:8px;margin-top:10px"><input id="aaStNew" placeholder="New status, e.g. On hold" style="width:260px"><input type="color" id="aaStCol" value="#9a9a9a" style="width:44px;padding:2px"><button class="btn sm" id="aaStAdd">+ Add status</button></div></div>
+    <div class="card" style="margin-top:14px"><h3 style="margin:0 0 6px">Accountants</h3><p class="muted" style="margin:0 0 10px;font-size:13px">People with the <b>Accounting</b> access level (set in Members). Choose the team each one fills.</p>
     ${S.accountants.length ? `<table><tbody>${S.accountants.map((a) => `<tr><td>${h(a.name || a.email)}</td><td class="muted">${h(a.email)}</td><td><select data-acc="${a.id}">${opts(a.team_id, "Choose team…")}</select></td></tr>`).join("")}</tbody></table>`
       : `<div class="muted">Nobody has the Accounting access level yet. Approve their account in Members and choose “Accounting” as the access level.</div>`}</div>
     <div class="card" style="margin-top:14px"><h3 style="margin:0 0 6px">Which accounting team fills each country</h3><p class="muted" style="margin:0 0 10px;font-size:13px">Countries follow their region at the start. Agents from a country with no team are seen only by you, under “No team yet”.</p>
     <table><thead><tr><th>Country</th><th>Hive region</th><th>Accounting team</th></tr></thead><tbody>${S.countries.map((c) => `<tr><td>${h(c.name)}</td><td class="muted">${h(c.region || "–")}</td><td><select data-ctry="${c.id}"${c.team_id ? "" : ' class="aa-none"'}>${opts(c.team_id, "Not chosen yet")}</select></td></tr>`).join("")}</tbody></table></div>`;
+  const reloadSt = async () => { A.me = await q(db.rpc("aa_me")); setStatuses(A.me.statuses); drawSt(); };
+  const drawSt = () => {
+    const tb = body.querySelector("#aaStl");
+    tb.innerHTML = STATUS.map(([k, l, c, a], i) => `<tr data-k="${k}"${a ? "" : ' style="opacity:.5"'}><td style="width:40px"><input type="color" class="aa-sc" value="${c}" style="width:36px;padding:2px"></td>
+      <td><input class="aa-sl" value="${h(l)}" style="width:300px"></td><td class="muted">${a ? "" : "hidden"}</td>
+      <td style="text-align:right;white-space:nowrap">${i ? '<button class="btn ghost sm aa-up" title="Move up">↑</button> ' : ""}${a ? '<button class="btn ghost sm aa-rm">Remove</button>' : '<button class="btn ghost sm aa-back">Show again</button>'}</td></tr>`).join("");
+    const save = async (tr, extra = {}) => { const k = tr.dataset.k, i = STATUS.findIndex((x) => x[0] === k);
+      const { error } = await db.rpc("aa_save_status", { p_key: k, p_label: tr.querySelector(".aa-sl").value, p_color: tr.querySelector(".aa-sc").value, p_sort: extra.sort ?? i + 1 });
+      if (error) toast(errText(error)); else { toast("Saved ✓"); await reloadSt(); } };
+    tb.querySelectorAll("tr").forEach((tr) => {
+      tr.querySelector(".aa-sl").onchange = () => save(tr);
+      tr.querySelector(".aa-sc").onchange = () => save(tr);
+      tr.querySelector(".aa-back")?.addEventListener("click", () => save(tr));
+      tr.querySelector(".aa-rm")?.addEventListener("click", async () => {
+        const { data, error } = await db.rpc("aa_remove_status", { p_key: tr.dataset.k });
+        if (error) return toast(errText(error));
+        toast(data === "hidden" ? "Hidden: agents who have it keep it ✓" : "Removed ✓"); await reloadSt(); });
+      tr.querySelector(".aa-up")?.addEventListener("click", async () => {   // swap with the one above
+        const i = STATUS.findIndex((x) => x[0] === tr.dataset.k), up = tb.children[i - 1];
+        for (const [row, sort] of [[tr, i], [up, i + 1]]) { const { error } = await db.rpc("aa_save_status", { p_key: row.dataset.k, p_label: row.querySelector(".aa-sl").value, p_color: row.querySelector(".aa-sc").value, p_sort: sort }); if (error) return toast(errText(error)); }
+        await reloadSt(); });
+    });
+  };
+  drawSt();
+  body.querySelector("#aaStAdd").onclick = async () => {
+    const n = body.querySelector("#aaStNew"); if (!n.value.trim()) return toast("Write the status name");
+    const { error } = await db.rpc("aa_save_status", { p_key: null, p_label: n.value, p_color: body.querySelector("#aaStCol").value, p_sort: null });
+    if (error) return toast(errText(error)); n.value = ""; toast("Added ✓"); await reloadSt(); };
   body.querySelectorAll("[data-acc]").forEach((s) => (s.onchange = async () => {
     const { error } = await db.rpc("aa_set_accountant", { p_member: s.dataset.acc, p_team: +s.value || null });
     toast(error ? errText(error) : "Saved ✓");
