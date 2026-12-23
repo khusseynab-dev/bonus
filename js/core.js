@@ -52,11 +52,13 @@ export const addDays = (iso, n) => { const d = new Date(iso + "T00:00:00Z"); d.s
 export const monthStart = (iso) => iso.slice(0, 8) + "01";
 
 // ---------- roles ----------
-export const ROLE_LABEL = { employee: "Sales manager", group_lead: "Group lead", team_lead: "Team lead", reporter: "Data reporter", head: "Head", admin: "Admin" };
+export const ROLE_LABEL = { employee: "Sales manager", group_lead: "Group lead", team_lead: "Team lead", reporter: "Data reporter", head: "Head", admin: "Admin", accounting: "Accounting" };
 export const role = () => state.member?.role;
 // What people see: the job title if set, else the role name
 export const titleOf = (m) => (m && (state.lists.jobTitleById?.[m.title_id]?.name || ROLE_LABEL[m.role])) || "";
 export const isAdmin = () => role() === "admin";
+export const isAccounting = () => role() === "accounting";
+export const seesActivity = () => isAdmin() || role() === "head" || hasPermSafe("see_agent_activity");
 // Permission switches (members.perms). Admins have all of them.
 export const PERMS = [
   ["see_all", "See all Sales", "All reports, onboardings, Team page, Leads report, Dashboard whole team"],
@@ -76,8 +78,10 @@ export const PERMS = [
   ["delete_records", "Delete records", "The ✕ on onboarding records and agent details"],
   ["edit_reports", "Edit any report", "Other people's reports and past days"],
   ["export", "Export Excel", "Download buttons"],
+  ["see_agent_activity", "See agent activity", "Agent activity: the deposits and status filled by Accounting, and its dashboard"],
   ["settings", "Edit Settings", "Countries, sources, methods, groups, Sales scope, job titles"],
 ];
+const hasPermSafe = (p) => Array.isArray(state.member?.perms) && state.member.perms.includes(p);
 const hasPermsCol = () => Array.isArray(state.member?.perms);   // false until SQL v8 is run
 export const myPerms = () => state.member?.perms || [];
 export const hasPerm = (p) => isAdmin() || myPerms().includes(p);

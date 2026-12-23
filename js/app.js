@@ -1,4 +1,4 @@
-import { db, state, h, $, initials, ROLE_LABEL, titleOf, can, isAdmin, seesAll, isHR, isGroupLead, inTreeDept, canEditTree, canEditEmployees, fillsReports, loadLists, errText } from "./core.js";
+import { db, state, h, $, initials, ROLE_LABEL, titleOf, can, isAdmin, isAccounting, seesActivity, seesAll, isHR, isGroupLead, inTreeDept, canEditTree, canEditEmployees, fillsReports, loadLists, errText } from "./core.js";
 
 const ICON = {
   home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -27,6 +27,7 @@ const ROUTES = {
   report:     { label: "Daily report", icon: "report", show: () => true, load: () => import("./pages/report.js") },
   onboarding: { label: "My Onboarding", icon: "onb", show: () => fillsReports(), load: () => import("./pages/onboarding.js") },
   team:       { label: "Team", icon: "team", show: () => isGroupLead() || seesAll(), load: () => import("./pages/team.js") },
+  activity:   { label: "Agent activity", icon: "onb", show: () => isAccounting() || seesActivity(), load: () => import("./pages/activity.js") },
   chats:      { label: "Lead chats", icon: "chat", show: () => !!state.lc, load: () => import("./pages/chats.js") },
   agents:     { label: "Agents", icon: "agents", show: () => fillsReports() || can("see_agents"), load: () => import("./pages/agents.js") },
   news:       { label: "Announcements", icon: "bell", show: () => true, load: () => import("./pages/news.js"), hidden: true },
@@ -81,9 +82,11 @@ async function signOut() {
   location.href = "index.html";
 }
 
+// Accounting sees only Agent activity and their own account
+const allowed = (k) => !isAccounting() || k === "activity" || k === "account";
 function buildNav() {
   const nav = $("#nav");
-  nav.innerHTML = Object.entries(ROUTES).filter(([, r]) => !r.hidden && r.show()).map(([k, r]) =>
+  nav.innerHTML = Object.entries(ROUTES).filter(([k, r]) => !r.hidden && allowed(k) && r.show()).map(([k, r]) =>
     r.sep ? `<div class="sep">${h(r.sep)}</div>` :
     k === "chats" ? `<a href="#/chats" data-r="chats"${state.lc?.level === "control" ? ' target="_blank" title="Opens Lead chats control in a new tab"' : ""}><svg viewBox="0 0 24 24">${ICON[r.icon]}</svg>${h(r.label)}<span class="lc-n hidden" id="lcN"></span></a>` :
     `<a href="#/${k}" data-r="${k}"><svg viewBox="0 0 24 24">${ICON[r.icon]}</svg>${h(r.label)}</a>`).join("");
@@ -99,8 +102,9 @@ async function route() {
   if (!state.member) return;
   document.body.classList.remove("nav-open");
   const [path, qs] = location.hash.replace(/^#\/?/, "").split("?");
-  let key = path || "home";
-  if (!ROUTES[key] || ROUTES[key].sep || !ROUTES[key].show()) key = "home";
+  const home = isAccounting() ? "activity" : "home";
+  let key = path || home;
+  if (!ROUTES[key] || ROUTES[key].sep || !allowed(key) || !ROUTES[key].show()) key = home;
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === key || (key === "tree-history" && a.dataset.r === "tree")));
   const token = ++current;
   main.innerHTML = `<div class="loading">Loading…</div>`;
