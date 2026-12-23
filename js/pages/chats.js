@@ -131,9 +131,13 @@ async function loadLeads() {
 }
 async function chatView(body) {
   await loadLeads();
-  body.innerHTML = `<div class="lc-inbox"><div class="lc-list"><div class="lc-lf"><input id="lcSearch" placeholder="Search name, @username, player ID…"><div class="row lc-chips" id="lcChips"></div></div><div id="lcItems"></div></div>
+  body.innerHTML = `<div class="lc-inbox"><div class="lc-list"><div class="lc-lf"><input id="lcSearch" placeholder="Search name, player ID or words in messages…"><div class="row lc-chips" id="lcChips"></div></div><div id="lcItems"></div></div>
     <div class="lc-conv" id="lcConv"></div><div class="lc-side" id="lcSide"></div></div>`;
-  body.querySelector("#lcSearch").oninput = (e) => { S.search = e.target.value.toLowerCase(); drawList(body); };
+  let st = null;
+  body.querySelector("#lcSearch").oninput = (e) => {
+    S.search = e.target.value.trim().toLowerCase(); drawList(body);
+    clearTimeout(st); st = setTimeout(() => searchMessages(body), 350);
+  };
   drawList(body);
   if (S.sel) openLead(body, S.sel); else drawEmpty(body);
   const mine = S;
@@ -149,10 +153,30 @@ async function chatView(body) {
   };
   setTimeout(tick, 4000);
 }
+// words inside messages: the database only returns messages of chats this person may see
+async function searchMessages(body) {
+  const q = S.search, mine = S;
+  if (!q || q.length < 2) { S.hits = {}; return; }
+  const { data } = await db.from("lc_messages").select("lead_id,body").in("dir", ["in", "out", "note"])
+    .ilike("body", `%${q.replace(/[\\%_]/g, (c) => "\\" + c)}%`).order("id", { ascending: false }).limit(1000);
+  if (S !== mine || S.search !== q) return;
+  const hits = {}, n = {};
+  (data || []).forEach((m) => { n[m.lead_id] = (n[m.lead_id] || 0) + 1; if (!hits[m.lead_id]) hits[m.lead_id] = m.body; });
+  S.hits = Object.fromEntries(Object.entries(hits).map(([k, v]) => [k, { text: v, n: n[k] }]));
+  drawList(body);
+}
+const snippet = (t, q) => { const i = t.toLowerCase().indexOf(q); return i < 0 ? t : (i > 25 ? "…" : "") + t.slice(Math.max(0, i - 25), i + q.length + 50); };
+// highlight the searched words (text is escaped first)
+function hl(t) {
+  const q = S?.search; if (!q || q.length < 2) return h(t);
+  const out = []; let i = 0; const low = String(t).toLowerCase();
+  for (let j = low.indexOf(q); j >= 0; j = low.indexOf(q, i)) { out.push(h(t.slice(i, j)), `<mark class="lc-hl">${h(t.slice(j, j + q.length))}</mark>`); i = j + q.length; }
+  out.push(h(t.slice(i))); return out.join("");
+}
 function visibleLeads() {
-  const f = S.filter, s = S.search;
+  const f = S.filter, s = S.search, hits = S.hits || {};
   return S.leads.filter((l) => (f === "all" || (f === "unread" ? l.unread > 0 : f === "waiting" ? !!l.waiting_since : l.step === f))
-    && (!s || [l.first_name, l.last_name, l.tg_username, l.player_id, S.byMember[l.assigned_to]?.chat_name, countryName(l.country_id)].some((x) => String(x || "").toLowerCase().includes(s))));
+    && (!s || hits[l.id] || [l.first_name, l.last_name, l.tg_username, l.player_id, S.byMember[l.assigned_to]?.chat_name, countryName(l.country_id)].some((x) => String(x || "").toLowerCase().includes(s))));
 }
 function drawList(body) {
   const L = S.leads, cnt = (fn) => L.filter(fn).length;
@@ -162,10 +186,11 @@ function drawList(body) {
   const items = visibleLeads();
   body.querySelector("#lcItems").innerHTML = `<div class="muted lc-sorted">↑ Newest message on top</div>` + (items.length ? items.map((l) => {
     const w = l.waiting_since ? (Date.now() - new Date(l.waiting_since)) / 1000 : null;
+    const hit = S.search && S.hits?.[l.id];
     const prev = (l.last_dir === "out" ? "You: " : "") + (l.last_preview || "");
     return `<div class="lc-item${l.id === S.sel ? " on" : ""}${l.unread ? " unread" : ""}" data-id="${l.id}">
       ${av(l)}
-      <div class="t"><b>${h(leadName(l))}</b>${l.flag === "flag" ? " 🏳" : l.flag === "good" ? " ⭐" : ""}<div class="m">${h(prev)}</div>
+      <div class="t"><b>${h(leadName(l))}</b>${l.flag === "flag" ? " 🏳" : l.flag === "good" ? " ⭐" : ""}<div class="m">${hit ? `🔎 ${hl(snippet(hit.text, S.search))}${hit.n > 1 ? ` <span class="muted">(${hit.n})</span>` : ""}` : h(prev)}</div>
         <div class="m s">${l.country_id ? h(countryTag(l.country_id)) + " · " : ""}${S.tab !== "inbox" ? h(personLabel(l.assigned_to, false)) + " · " : ""}<span class="gold-t">${STEP_LABEL[l.step]}</span></div></div>
       <div class="r">${w != null ? `<span class="${rtc(w)}">⏱ ${ago(l.waiting_since)}</span>` : l.last_dir === "out" ? "✓ replied" : ago(l.last_msg_at)}${l.unread && l.assigned_to === me() ? `<div><span class="lc-n">${l.unread}</span></div>` : ""}</div></div>`;
   }).join("") : `<div class="empty">${S.leads.length ? "Nothing matches." : S.tab === "inbox" ? "No leads yet. New leads will appear here with a sound." : "No chats yet."}</div>`);
@@ -205,27 +230,27 @@ function drawHead(body) {
 async function refreshMsgs(body, first = false) {
   const last = S.msgs.length ? S.msgs[S.msgs.length - 1].id : 0;
   const { data, error } = await db.from("lc_messages").select("*").eq("lead_id", S.sel).gt("id", last).order("id").limit(1000);
-  if (error || !data.length) { if (first) drawMsgs(body); return; }
+  if (error || !data.length) { if (first) drawMsgs(body, true); return; }
   S.msgs.push(...data);
   if (!first && data.some((m) => m.dir === "in") && isMine(lead())) db.rpc("lc_mark_read", { p_lead: S.sel }).then(() => pollAlerts());
-  drawMsgs(body);
+  drawMsgs(body, first);
 }
 const media = {};
 async function mediaUrl(path) {
   if (!media[path]) media[path] = db.storage.from("lc-media").download(path).then(({ data }) => (data ? URL.createObjectURL(data) : null));
   return media[path];
 }
-function drawMsgs(body) {
+function drawMsgs(body, first = false) {
   const box = body.querySelector("#lcMsgs"); if (!box) return;
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   let lastDay = "";
   box.innerHTML = S.msgs.map((m) => {
     const d = dayLbl(m.created_at), sep = d !== lastDay ? `<div class="lc-day">${d}</div>` : ""; lastDay = d;
     if (m.dir === "sys") return sep + `<div class="lc-m sys">${hm(m.created_at)} · ${h(m.body)}</div>`;
-    if (m.dir === "note") return sep + `<div class="lc-m note">🔒 Internal comment · ${h(personLabel(m.author, false))} · ${hm(m.created_at)}<br>${h(m.body)}<span class="muted"> — the agent never sees this</span></div>`;
+    if (m.dir === "note") return sep + `<div class="lc-m note">🔒 Internal comment · ${h(personLabel(m.author, false))} · ${hm(m.created_at)}<br>${hl(m.body)}<span class="muted"> — the agent never sees this</span></div>`;
     const att = m.media_path ? `<div class="lc-att" data-path="${h(m.media_path)}" data-kind="${m.kind}" data-name="${h(m.media_name || "")}">${m.kind === "photo" ? "🖼 Loading photo…" : m.kind === "voice" ? "🎤 Voice message" : "📄 " + h(m.media_name || "File")}</div>` : "";
     const who = m.dir === "out" ? (m.author ? h(personLabel(m.author, false)) : "Bot (automatic)") : "";
-    return sep + `<div class="lc-m ${m.dir}">${att}${m.body ? `<div class="tx">${h(m.body)}</div>` : ""}<span class="tm">${hm(m.created_at)}${who ? " · " + who : ""}${m.reply_secs != null ? ` · <span class="${rtc(m.reply_secs)}">reply ${dur(m.reply_secs)}</span>` : ""}</span></div>`;
+    return sep + `<div class="lc-m ${m.dir}">${att}${m.body ? `<div class="tx">${hl(m.body)}</div>` : ""}<span class="tm">${hm(m.created_at)}${who ? " · " + who : ""}${m.reply_secs != null ? ` · <span class="${rtc(m.reply_secs)}">reply ${dur(m.reply_secs)}</span>` : ""}</span></div>`;
   }).join("") || `<div class="empty">No messages yet.</div>`;
   box.querySelectorAll(".lc-att[data-path]").forEach(async (a) => {
     const url = await mediaUrl(a.dataset.path); if (!url) { a.textContent = "File not available"; return; }
@@ -233,7 +258,9 @@ function drawMsgs(body) {
     a.innerHTML = k === "photo" || k === "sticker" ? `<img src="${url}" alt="">` : ["voice", "audio"].includes(k) ? `<audio controls src="${url}"></audio>` : k === "video" ? `<video controls src="${url}"></video>` : `<a href="${url}" download="${h(a.dataset.name || "file")}">📄 ${h(a.dataset.name || "File")} · download</a>`;
     const img = a.querySelector("img"); if (img) img.onclick = () => modal("Photo", `<img src="${url}" style="max-width:100%;border-radius:10px">`);
   });
-  if (atBottom || S.msgs.length < 30) box.scrollTop = box.scrollHeight;
+  const mark = first && box.querySelector(".lc-hl");
+  if (mark) mark.scrollIntoView({ block: "center" });   // opened from a search: go to the first match
+  else if (atBottom || S.msgs.length < 30) box.scrollTop = box.scrollHeight;
 }
 
 function drawSide(body) {
