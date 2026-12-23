@@ -8,7 +8,7 @@ let STATUS = [], ST = {};
 const setStatuses = (list) => { STATUS = (list || []).map((x) => [x.key, x.label, x.color, x.active]); ST = Object.fromEntries(STATUS.map(([k, l, c]) => [k, { l, c }])); };
 const stLabel = (k) => ST[k]?.l || k;
 const stOptions = (cur) => STATUS.filter(([k, , , a]) => a || k === cur).map(([k, l]) => `<option value="${k}"${k === cur ? " selected" : ""}>${h(l)}</option>`).join("");
-const START = "2026-12-01";   // the first month of Agent activity
+const START = "2026-05-01";   // the first month of Agent activity (history from the old sheet)
 const ACTIVE = ["active", "activated", "working"], STOPPED = ["stopped", "stopped_not_showing", "block_admin", "blocked_security"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const MON = MONTHS.map((m) => m.slice(0, 3));
