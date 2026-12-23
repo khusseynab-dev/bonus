@@ -82,8 +82,8 @@ async function signOut() {
   location.href = "index.html";
 }
 
-// Accounting sees only Agent activity and their own account
-const allowed = (k) => !isAccounting() || k === "activity" || k === "account";
+// Accounting sees only Agent activity, the MENA Tree and their own account
+const allowed = (k) => !isAccounting() || ["activity", "tree", "account"].includes(k);
 function buildNav() {
   const nav = $("#nav");
   nav.innerHTML = Object.entries(ROUTES).filter(([k, r]) => !r.hidden && allowed(k) && r.show()).map(([k, r]) =>
