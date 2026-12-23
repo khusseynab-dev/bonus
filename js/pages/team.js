@@ -3,20 +3,23 @@ import { db, state, h, q, fetchAll, exportExcel, today, addDays, monthStart, fmt
 
 export async function render(main, params) {
   const L = state.lists, me = state.member;
-  const date = params.get("date") || today();
-  const ms = monthStart(date);
-  let lf = params.get("lf") || ms, lt = params.get("lt") || date;
+  // one date range for the page: the leads report uses From–To, the group tables show the "To" day and its month
+  let lt = params.get("lt") || params.get("date") || today(), lf = params.get("lf") || monthStart(lt);
   if (lf > lt) [lf, lt] = [lt, lf];
+  const date = lt, ms = monthStart(date), team = params.get("g") || "";
   const [P, onbs, reports, period] = await Promise.all([
     loadPeople(), loadOnboardings({ from: ms }),
     q(db.from("daily_reports").select("*").eq("report_date", date)),
     fetchAll(() => db.from("daily_reports").select("id,member_id,report_date," + LEAD_FIELDS.join(",")).gte("report_date", lf).lte("report_date", lt).order("id")),
   ]);
   const myGroups = L.groups.filter((g) => g.lead_member_id === me.id).map((g) => g.id);
-  const people = P.members.filter((x) => x.status === "active" && ["employee", "group_lead"].includes(x.role) && (seesAll() || myGroups.includes(x.group_id) || x.id === me.id));
+  const allPeople = P.members.filter((x) => x.status === "active" && ["employee", "group_lead"].includes(x.role) && (seesAll() || myGroups.includes(x.group_id) || x.id === me.id));
+  const people = team === "" ? allPeople : allPeople.filter((x) => String(x.group_id || 0) === team);
   const repBy = Object.fromEntries(reports.map((r) => [r.member_id, r]));
   const view = onbs.map((o) => ({ o, v: onbView(o, P) })).filter((x) => x.v.counts);
-  const groupIds = seesAll() ? L.groups.map((g) => g.id) : myGroups;
+  const visibleGroups = seesAll() ? L.groups.map((g) => g.id) : myGroups;
+  const groupIds = team === "" ? visibleGroups : visibleGroups.filter((id) => String(id) === team);
+  const teamPick = visibleGroups.length > 1 || allPeople.some((x) => !x.group_id) ? `<label class="muted" style="font-size:12.5px">Team</label><select id="tg" style="width:auto"><option value="">All teams</option>${visibleGroups.map((id) => `<option value="${id}"${String(id) === team ? " selected" : ""}>${h(L.groupById[id]?.name || "")}</option>`).join("")}${allPeople.some((x) => !x.group_id) ? `<option value="0"${team === "0" ? " selected" : ""}>No group</option>` : ""}</select>` : "";
 
   const sec = (gid) => {
     const list = people.filter((x) => (gid === null ? !x.group_id || !groupIds.includes(x.group_id) : x.group_id === gid));
@@ -54,23 +57,20 @@ export async function render(main, params) {
       <tr class="leads-total"><td>Total</td>${cells(all)}<td class="n">${perPerson.reduce((a, p) => a + p.n, 0)}</td></tr></tbody></table></div>
     <div class="muted" style="font-size:12px;margin-top:6px">${fmtDate(lf)} – ${fmtDate(lt)} · from the daily reports. Reports before the lead counts were added show 0.</div></div>`;
 
-  main.innerHTML = pageHead(seesAll() ? "Team · all groups" : "My team", `${people.length} people · reports and onboardings`,
-    `<input type="date" id="td" value="${date}" max="${today()}" style="width:auto"><button class="btn plain sm" id="prev">◀</button><button class="btn plain sm" id="next">▶</button><button class="btn ghost sm" id="tToday">Today</button>`) +
-    leadsCard + groupIds.map(sec).join("") + sec(null) + (people.length ? "" : `<div class="card empty">No team members yet. An admin assigns people to groups on the Members page.</div>`);
+  main.innerHTML = pageHead(team !== "" ? `Team · ${team === "0" ? "No group" : L.groupById[team]?.name || ""}` : seesAll() ? "Team · all groups" : "My team", `${people.length} ${people.length === 1 ? "person" : "people"} · reports and onboardings · the group tables show ${date === today() ? "today" : fmtDate(date)} (the “To” date)`,
+    `<div class="row" style="gap:8px">${teamPick}</div>`) +
+    leadsCard + groupIds.map(sec).join("") + (team === "" || team === "0" ? sec(null) : "") + (people.length ? "" : `<div class="card empty">No team members yet. An admin assigns people to groups on the Members page.</div>`);
 
-  const go = (d, f = lf, t = lt) => (location.hash = `#/team?date=${d}&lf=${f}&lt=${t}`);
-  main.querySelector("#lgo").onclick = () => go(date, main.querySelector("#lf").value || lf, main.querySelector("#lt").value || lt);
-  if (main.querySelector("#lexp")) main.querySelector("#lexp").onclick = () => exportExcel(`hive-leads-${lf}-to-${lt}.xlsx`, { Leads: perPerson.map(({ x, n, s }) => ({
+  const go = (f = lf, t = lt, g = team) => (location.hash = `#/team?lf=${f}&lt=${t}${g !== "" ? "&g=" + g : ""}`);
+  main.querySelector("#lgo").onclick = () => go(main.querySelector("#lf").value || lf, main.querySelector("#lt").value || lt);
+  main.querySelector("#tg")?.addEventListener("change", (e) => go(lf, lt, e.target.value));
+  if (main.querySelector("#lexp")) main.querySelector("#lexp").onclick = () => exportExcel(`hive-leads-${lf}-to-${lt}${team !== "" ? "-" + (L.groupById[team]?.name || "no-group").replace(/\W+/g, "-") : ""}.xlsx`, { Leads: perPerson.map(({ x, n, s }) => ({
     "Sales manager": memberName(x, P),
     ...Object.fromEntries(LEAD_ROWS.flatMap(([r, l]) => [[`${l} received`, s[r + "_received"]], [`${l} contacted`, s[r + "_contacted"]], [`${l} support`, s[r + "_support"]], [`${l} prepay`, s[r + "_prepay"]]])),
     "Total received": leadTotal(s, "received"), "Total contacted": leadTotal(s, "contacted"), "Support cases": leadTotal(s, "support"), "Prepay step": leadTotal(s, "prepay"), Reports: n,
   })) });
-  main.querySelector("#td").onchange = (e) => go(e.target.value);
-  main.querySelector("#tToday").onclick = () => go(today());
-  main.querySelector("#lToday").onclick = () => go(date, today(), today());
-  main.querySelector("#lMonth").onclick = () => go(date, monthStart(today()), today());
-  main.querySelector("#prev").onclick = () => go(addDays(date, -1));
-  main.querySelector("#next").onclick = () => date < today() && go(addDays(date, 1));
+  main.querySelector("#lToday").onclick = () => go(today(), today());
+  main.querySelector("#lMonth").onclick = () => go(monthStart(today()), today());
   main.querySelectorAll("[data-r]").forEach((b) => (b.onclick = () => {
     const r = reports.find((x) => x.id === +b.dataset.r), x = P.memById[r.member_id];
     const block = (t, v) => `<h3 style="margin:14px 0 6px;font-size:13px" class="muted">${t}</h3><div style="white-space:pre-wrap;line-height:1.55">${h(v || "–")}</div>`;
