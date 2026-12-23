@@ -92,7 +92,7 @@ async function editMember(m, P, done) {
     <div class="row">${L.countries.map((c) => `<label class="check" style="min-width:130px"><input type="checkbox" name="cty" value="${c.id}" ${have.has(c.id) ? "checked" : ""} ${disM}>${h(c.name)}</label>`).join("")}</div>
     ${locked ? `<p class="lock" style="margin-top:14px">🔒 Only an admin can change an admin account.</p>` : ""}
     ${permsReady() ? `<div class="spread" style="margin:18px 0 8px"><h3 style="margin:0;font-size:13px" class="muted">Access switches</h3>${m.role === "admin" ? `<span class="pill gold">Admin: has every switch</span>` : ""}</div>
-    ${m.role === "admin" ? "" : `<div class="perm-grid">${PERMS.map(([k, label, hint]) => { const on = theirs.has(k), canSet = gr && mine.has(k);
+    ${m.role === "admin" ? (admin ? `<div class="perm-grid"><label class="perm" title="Agent activity results and dashboard"><input type="checkbox" name="perm_aa" ${theirs.has("see_agent_activity") ? "checked" : ""}><span class="sw-track"><span class="sw-knob"></span></span><span><b>See agent activity</b><small>Admins have every other switch. This one is separate: off = Agent activity results are hidden (Settings stay).</small></span></label></div>` : "") : `<div class="perm-grid">${PERMS.map(([k, label, hint]) => { const on = theirs.has(k), canSet = gr && mine.has(k);
       return `<label class="perm ${canSet ? "" : "ro"}" title="${h(canSet ? hint : hint + " · you can't change this one")}"><input type="checkbox" name="perm" value="${k}" ${on ? "checked" : ""} ${canSet ? "" : "disabled"}><span class="sw-track"><span class="sw-knob"></span></span><span><b>${h(label)}</b><small>${h(hint)}</small></span></label>`; }).join("")}</div>
       ${gr && !admin ? `<p class="muted" style="font-size:12px;margin:6px 0 0">You can only turn on or off the switches you have yourself.</p>` : ""}`}`
     : `<h3 style="margin:18px 0 8px;font-size:13px" class="muted">Extra permissions</h3>
@@ -141,6 +141,10 @@ async function editMember(m, P, done) {
     if (mm && f("monthly_target")) upd.monthly_target = f("monthly_target").value === "" ? null : Math.round(+f("monthly_target").value);
     if (admin) Object.assign(upd, { start_date: f("start_date").value || null, probation_end: f("probation_end").value || null });
     if (admin && f("can_edit_tree")) Object.assign(upd, { can_edit_tree: f("can_edit_tree").checked, can_edit_employees: f("can_edit_employees").checked });
+    if (admin && permsReady() && m.role === "admin" && f("perm_aa")) {
+      const on = f("perm_aa").checked, had = theirs.has("see_agent_activity");
+      if (on !== had) upd.perms = on ? [...theirs, "see_agent_activity"] : [...theirs].filter((k) => k !== "see_agent_activity");
+    }
     if (gr && permsReady() && m.role !== "admin") {
       const next = new Set(theirs);
       el.querySelectorAll("[name=perm]:not(:disabled)").forEach((c) => (c.checked ? next.add(c.value) : next.delete(c.value)));

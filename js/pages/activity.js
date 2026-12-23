@@ -31,13 +31,14 @@ export async function render(main, params, alive) {
   const today = me.today, thisMonth = today.slice(0, 8) + "01", lastMonth = addMonths(thisMonth, -1);
   A = { me, today, thisMonth, lastMonth, month: params.get("m") || thisMonth, tab: params.get("tab") || (me.viewer ? "dash" : "fill"),
     team: params.get("team") ?? (me.viewer ? "" : String(me.team_id ?? "")), rows: [], search: "", country: "", status: "", sort: "date", period: null, onlyEmpty: false };
-  if (!me.viewer && !me.team_id) {
+  if (me.admin && !me.viewer) A.tab = "teams";
+  if (!me.viewer && !me.team_id && !me.admin) {
     main.innerHTML = pageHead("Agent activity", "") + `<div class="card empty">Your accounting team is not set yet. Ask the admin to choose your team.</div>`;
     return;
   }
   A.history = (await q(db.rpc("aa_months"))).map((d) => d.slice(0, 10)).filter((d) => d !== thisMonth && d !== lastMonth);
-  const tabs = me.viewer ? [["dash", "Dashboard"], ["fill", "Agents"], ...(me.admin ? [["teams", "Settings"]] : [])] : [];
-  const sub = me.viewer ? "Filled by Accounting · visible only to the admin, heads and people with “See agent activity”"
+  const tabs = me.viewer ? [["dash", "Dashboard"], ["fill", "Agents"], ...(me.admin ? [["teams", "Settings"]] : [])] : me.admin ? [["teams", "Settings"]] : [];
+  const sub = me.admin && !me.viewer ? `Results are hidden for you: your <b>See agent activity</b> switch is off (Members → your account). You can still manage the Settings.` : me.viewer ? "Filled by Accounting · visible only to the admin, heads and people with “See agent activity”"
     : `You see only <b class="gold-t">${h(me.team)}</b> agents. Each month lists the agents who made their first deposit that month; they appear here by themselves.`;
   main.innerHTML = pageHead("Agent activity", sub) +
     (tabs.length ? `<div class="tabs" id="aaTabs" style="margin-bottom:14px">${tabs.map(([k, l]) => `<button data-t="${k}"${k === A.tab ? ' class="on"' : ""}>${l}</button>`).join("")}</div>` : "") +

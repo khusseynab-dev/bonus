@@ -27,7 +27,7 @@ const ROUTES = {
   report:     { label: "Daily report", icon: "report", show: () => true, load: () => import("./pages/report.js") },
   onboarding: { label: "My Onboarding", icon: "onb", show: () => fillsReports(), load: () => import("./pages/onboarding.js") },
   team:       { label: "Team", icon: "team", show: () => isGroupLead() || seesAll(), load: () => import("./pages/team.js") },
-  activity:   { label: "Agent activity", icon: "onb", show: () => isAccounting() || seesActivity(), load: () => import("./pages/activity.js") },
+  activity:   { label: "Agent activity", icon: "onb", show: () => isAccounting() || seesActivity() || isAdmin(), load: () => import("./pages/activity.js") },
   chats:      { label: "Lead chats", icon: "chat", show: () => !!state.lc, load: () => import("./pages/chats.js") },
   agents:     { label: "Agents", icon: "agents", show: () => fillsReports() || can("see_agents"), load: () => import("./pages/agents.js") },
   news:       { label: "Announcements", icon: "bell", show: () => true, load: () => import("./pages/news.js"), hidden: true },

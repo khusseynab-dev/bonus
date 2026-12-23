@@ -58,7 +58,7 @@ export const role = () => state.member?.role;
 export const titleOf = (m) => (m && (state.lists.jobTitleById?.[m.title_id]?.name || ROLE_LABEL[m.role])) || "";
 export const isAdmin = () => role() === "admin";
 export const isAccounting = () => role() === "accounting";
-export const seesActivity = () => isAdmin() || role() === "head" || hasPermSafe("see_agent_activity");
+export const seesActivity = () => hasPermSafe("see_agent_activity");   // a switch for everyone, admins included (SQL v27)
 // Permission switches (members.perms). Admins have all of them.
 export const PERMS = [
   ["see_all", "See all Sales", "All reports, onboardings, Team page, Leads report, Dashboard whole team"],
