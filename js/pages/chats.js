@@ -256,11 +256,13 @@ function drawMsgs(body, first = false) {
     const url = await mediaUrl(a.dataset.path); if (!url) { a.textContent = "File not available"; return; }
     const k = a.dataset.kind;
     a.innerHTML = k === "photo" || k === "sticker" ? `<img src="${url}" alt="">` : ["voice", "audio"].includes(k) ? `<audio controls src="${url}"></audio>` : k === "video" ? `<video controls src="${url}"></video>` : `<a href="${url}" download="${h(a.dataset.name || "file")}">📄 ${h(a.dataset.name || "File")} · download</a>`;
+    const stick = !box.querySelector(".lc-hl") && (first || atBottom);   // photos load later: stay at the newest message
+    a.querySelectorAll("img,audio,video").forEach((x) => x.addEventListener(x.tagName === "IMG" ? "load" : "loadedmetadata", () => { if (stick) box.scrollTop = box.scrollHeight; }, { once: true }));
     const img = a.querySelector("img"); if (img) img.onclick = () => modal("Photo", `<img src="${url}" style="max-width:100%;border-radius:10px">`);
   });
   const mark = first && box.querySelector(".lc-hl");
   if (mark) mark.scrollIntoView({ block: "center" });   // opened from a search: go to the first match
-  else if (atBottom || S.msgs.length < 30) box.scrollTop = box.scrollHeight;
+  else if (first || atBottom) box.scrollTop = box.scrollHeight;   // a chat opens at its newest message
 }
 
 function drawSide(body) {
