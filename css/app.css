@@ -412,3 +412,7 @@ tr.click:hover td{background:rgba(245,179,1,.05)}
 html[data-theme=light] .lc-inbox,html[data-theme=light] .lc-alerts{background:#fff}
 html[data-theme=light] .lc-m.in{background:#f3efe4;border-color:#e6dfcc}
 html[data-theme=light] .lc-item .av,html[data-theme=light] .lc-ch .av{background:#efe9da}
+.lc-ctry{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 12px}
+.lc-ctry-row{display:flex;align-items:center;gap:8px;margin:0;text-transform:none;letter-spacing:0}
+.lc-ctry-row input[type=checkbox]{width:16px;height:16px;flex:none}
+.lc-ctry-row input:not([type]){flex:1;padding:6px 8px}

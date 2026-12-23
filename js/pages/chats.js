@@ -14,6 +14,13 @@ const fnErr = async (error) => { try { const j = await error.context.json(); ret
 
 let S = null;   // page state
 
+const FLAGS = { egypt: "🇪🇬", morocco: "🇲🇦", algeria: "🇩🇿", tunisia: "🇹🇳", libya: "🇱🇾", mauritania: "🇲🇷", sudan: "🇸🇩", "saudi arabia": "🇸🇦", ksa: "🇸🇦",
+  uae: "🇦🇪", "united arab emirates": "🇦🇪", jordan: "🇯🇴", lebanon: "🇱🇧", iraq: "🇮🇶", syria: "🇸🇾", kuwait: "🇰🇼", qatar: "🇶🇦", bahrain: "🇧🇭", oman: "🇴🇲",
+  yemen: "🇾🇪", palestine: "🇵🇸", somalia: "🇸🇴", djibouti: "🇩🇯", comoros: "🇰🇲", turkey: "🇹🇷", iran: "🇮🇷", pakistan: "🇵🇰", india: "🇮🇳", bangladesh: "🇧🇩" };
+const flag = (name) => FLAGS[String(name || "").trim().toLowerCase()] || "";
+const countryName = (id) => (id ? state.lists.countryById?.[id]?.name || "" : "");
+const countryTag = (id) => (id ? `${flag(countryName(id))} ${countryName(id)}`.trim() : "");
+
 export async function render(main, params, alive) {
   const level = lcLevel();
   if (!level) { main.innerHTML = pageHead("Lead chats") + `<div class="card"><div class="empty">You don't have access to Lead chats.</div></div>`; return; }
@@ -135,7 +142,7 @@ async function chatView(body) {
 function visibleLeads() {
   const f = S.filter, s = S.search;
   return S.leads.filter((l) => (f === "all" || (f === "unread" ? l.unread > 0 : f === "waiting" ? !!l.waiting_since : l.step === f))
-    && (!s || [l.first_name, l.last_name, l.tg_username, l.player_id, S.byMember[l.assigned_to]?.chat_name].some((x) => String(x || "").toLowerCase().includes(s))));
+    && (!s || [l.first_name, l.last_name, l.tg_username, l.player_id, S.byMember[l.assigned_to]?.chat_name, countryName(l.country_id)].some((x) => String(x || "").toLowerCase().includes(s))));
 }
 function drawList(body) {
   const L = S.leads, cnt = (fn) => L.filter(fn).length;
@@ -149,7 +156,7 @@ function drawList(body) {
     return `<div class="lc-item${l.id === S.sel ? " on" : ""}${l.unread ? " unread" : ""}" data-id="${l.id}">
       <div class="av">${h(initials(leadName(l)))}</div>
       <div class="t"><b>${h(leadName(l))}</b>${l.flag === "flag" ? " 🏳" : l.flag === "good" ? " ⭐" : ""}<div class="m">${h(prev)}</div>
-        <div class="m s">${S.tab !== "inbox" ? h(personLabel(l.assigned_to, false)) + " · " : ""}<span class="gold-t">${STEP_LABEL[l.step]}</span></div></div>
+        <div class="m s">${l.country_id ? h(countryTag(l.country_id)) + " · " : ""}${S.tab !== "inbox" ? h(personLabel(l.assigned_to, false)) + " · " : ""}<span class="gold-t">${STEP_LABEL[l.step]}</span></div></div>
       <div class="r">${w != null ? `<span class="${rtc(w)}">⏱ ${ago(l.waiting_since)}</span>` : l.last_dir === "out" ? "✓ replied" : ago(l.last_msg_at)}${l.unread && l.assigned_to === me() ? `<div><span class="lc-n">${l.unread}</span></div>` : ""}</div></div>`;
   }).join("") : `<div class="empty">${S.leads.length ? "Nothing matches." : S.tab === "inbox" ? "No leads yet. New leads will appear here with a sound." : "No chats yet."}</div>`);
   body.querySelectorAll(".lc-item").forEach((d) => (d.onclick = () => openLead(body, d.dataset.id)));
@@ -223,7 +230,7 @@ function drawSide(body) {
   side.innerHTML = `<h3 style="margin:0">${h(leadName(l))}</h3><div class="muted" style="font-size:12.5px">${l.tg_username ? "@" + h(l.tg_username) + " · " : ""}Telegram</div>
     <h4>Step</h4><div class="lc-steps">${STEPS.map(([k, v], i) => { const cur = STEPS.findIndex((s) => s[0] === l.step); return `<button ${st ? "" : "disabled"} data-step="${k}" class="${k === l.step ? "cur" : k !== "lost" && i < cur && l.step !== "lost" ? "done" : ""}${k === "lost" ? " lost" : ""}">${k === l.step ? "● " : k !== "lost" && i < cur && l.step !== "lost" ? "✓ " : k === "lost" ? "✕ " : ""}${v}</button>`; }).join("")}</div>
     <h4>Details</h4><div class="lc-kv"><span>With</span><span>${h(personLabel(l.assigned_to))}</span><span>Came</span><span>${dayLbl(l.created_at)} ${hm(l.created_at)}</span>
-      <span>Source</span><span>${l.personal ? "Personal link" : h(l.source || "Bot")}</span><span>First reply</span><span class="${rtc(l.first_reply_secs)}">${dur(l.first_reply_secs)}</span><span>Language</span><span>${h(l.lang || "–")}</span></div>
+      <span>Country</span><span>${h(countryTag(l.country_id) || "–")}</span><span>Source</span><span>${l.personal ? "Personal link" : h(l.source || "Bot")}</span><span>First reply</span><span class="${rtc(l.first_reply_secs)}">${dur(l.first_reply_secs)}</span><span>Language</span><span>${h(l.lang || "–")}</span></div>
     <h4>Player ID & note</h4>${st ? `<input id="lcPid" placeholder="Player ID (when registered)" value="${h(l.player_id || "")}"><textarea id="lcNote" rows="3" placeholder="Note" style="margin-top:6px">${h(l.note || "")}</textarea><button class="btn ghost sm" id="lcSaveLead" style="margin-top:6px">Save</button>`
       : `<div class="lc-kv"><span>Player ID</span><span>${h(l.player_id || "–")}</span><span>Note</span><span>${h(l.note || "–")}</span></div>`}
     ${canManage(l) ? `<h4>Actions</h4><div class="lc-act"><select id="lcGiveTo"><option value="">Give to another…</option>${giveTargets(l).map((p) => `<option value="${p.member_id}">${h(p.chat_name)} (${h(p.full_name || "")})</option>`).join("")}</select>
@@ -361,21 +368,24 @@ async function record(body) {
 
 // ---------- Dashboard ----------
 async function dashboard(body) {
-  const { data: leads } = await db.from("lc_leads").select("id,assigned_to,step,created_at,first_reply_secs,waiting_since,personal").limit(10000);
+  const { data: leads } = await db.from("lc_leads").select("*").limit(10000);
   const groups = state.lists.groups || [];
   const now = new Date(), mStart = new Date(now.getFullYear(), now.getMonth(), 1), dStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const ranges = { today: [dStart, null], month: [mStart, null], last: [new Date(now.getFullYear(), now.getMonth() - 1, 1), mStart], all: [new Date(2000, 0, 1), null] };
   const draw = () => {
-    const [from, to] = ranges[S.range || "month"], g = S.group || "";
+    const [from, to] = ranges[S.range || "month"], g = S.group || "", ct = S.country || "";
     const groupOf = (mid) => S.byMember[mid]?.group_id ?? S.P?.memById?.[mid]?.group_id;
-    const L = (leads || []).filter((l) => new Date(l.created_at) >= from && (!to || new Date(l.created_at) < to) && (!g || String(groupOf(l.assigned_to)) === g));
-    const waitingNow = (leads || []).filter((l) => l.waiting_since && (!g || String(groupOf(l.assigned_to)) === g));
+    const inC = (l) => !ct || (ct === "none" ? !l.country_id : String(l.country_id) === ct);
+    const L = (leads || []).filter((l) => new Date(l.created_at) >= from && (!to || new Date(l.created_at) < to) && (!g || String(groupOf(l.assigned_to)) === g) && inC(l));
+    const waitingNow = (leads || []).filter((l) => l.waiting_since && (!g || String(groupOf(l.assigned_to)) === g) && inC(l));
+    const cIds = [...new Set((leads || []).map((l) => l.country_id).filter(Boolean))];
     const fr = L.filter((l) => l.first_reply_secs != null), avg = fr.length ? fr.reduce((s, l) => s + l.first_reply_secs, 0) / fr.length : null;
     const onTime = fr.length ? Math.round((100 * fr.filter((l) => l.first_reply_secs <= 300).length) / fr.length) : null;
     const fd = L.filter((l) => l.step === "first_deposit").length;
     const lim = (S.cfg.alert_min || 15) * 60;
     const people = {}; L.forEach((l) => { const k = l.assigned_to || "none"; (people[k] ||= []).push(l); });
     body.innerHTML = `<div class="row" style="gap:8px;margin-bottom:14px"><select id="dRange" style="width:auto">${[["today", "Today"], ["month", "This month"], ["last", "Last month"], ["all", "All time"]].map(([k, v]) => `<option value="${k}"${k === (S.range || "month") ? " selected" : ""}>${v}</option>`).join("")}</select>
+      ${cIds.length ? `<select id="dCountry" style="width:auto"><option value="">All countries</option>${cIds.map((id) => `<option value="${id}"${String(id) === ct ? " selected" : ""}>${h(countryTag(id))}</option>`).join("")}<option value="none"${ct === "none" ? " selected" : ""}>No country</option></select>` : ""}
       ${S.level !== "group_lead" ? `<select id="dGroup" style="width:auto"><option value="">All groups</option>${groups.map((x) => `<option value="${x.id}"${String(x.id) === g ? " selected" : ""}>${h(x.name)}</option>`).join("")}</select>` : ""}</div>
     <div class="grid g4" style="margin-bottom:16px">
       <div class="card gold kpi"><div class="lbl">New leads</div><div class="val">${L.length}</div><div class="sub">${L.filter((l) => l.personal).length} via personal links</div></div>
@@ -391,6 +401,7 @@ async function dashboard(body) {
       </tbody></table></div></div>`;
     body.querySelector("#dRange").onchange = (e) => { S.range = e.target.value; draw(); };
     body.querySelector("#dGroup")?.addEventListener("change", (e) => { S.group = e.target.value; draw(); });
+    body.querySelector("#dCountry")?.addEventListener("change", (e) => { S.country = e.target.value; draw(); });
     const chatTab = S.level === "group_lead" ? "team" : "all";
     body.querySelectorAll("[data-st]").forEach((b) => (b.onclick = () => (location.hash = `#/chats?tab=${chatTab}&step=${b.dataset.st}`)));
   };
@@ -451,6 +462,13 @@ function settings(body) {
     <h3>Bot messages</h3>
     <div class="field"><label>Welcome (when an agent presses Start)</label><textarea id="sWel" rows="3">${h(c.welcome || "")}</textarea></div>
     <div class="field" style="margin-top:10px"><label>Automatic answer outside working time ({name} = the person's chat name)</label><textarea id="sAway" rows="3">${h(c.away || "")}</textarea></div>
+    <h3>Country question</h3>
+    <p class="muted" style="font-size:13px;line-height:1.6">Tick the countries the bot shows as buttons after <b>Start</b>. The lead goes in equal turns to the people who handle that country (<b>Members → Countries</b>); if nobody does, or the agent picks “Other”, to everyone in turn. With no country ticked, the bot doesn't ask. You can change the button text.</p>
+    <div class="lc-ctry">${(state.lists.countries || []).filter((x) => x.active !== false).map((x) => { const cur = (c.countries || []).find((y) => y.id === x.id);
+      return `<label class="lc-ctry-row"><input type="checkbox" data-cid="${x.id}"${cur ? " checked" : ""}><input data-clabel="${x.id}" value="${h(cur?.label || `${flag(x.name)} ${x.name}`.trim())}" maxlength="40"></label>`; }).join("")}</div>
+    <div class="form-grid" style="margin-top:10px"><div class="field"><label>Question</label><input id="sCq" value="${h(c.country_q || "Which country are you from? 👇")}"></div>
+      <div class="field"><label>“Other” button</label><input id="sCo" value="${h(c.other_label || "🌍 Other")}" maxlength="40"></div></div>
+    <div class="field" style="margin-top:10px"><label>After the agent chooses ({name} = the person's chat name)</label><input id="sCa" value="${h(c.after_country || "Thank you! {name} will answer you shortly 🙏")}"></div>
     <h3>Quick replies</h3><p class="muted" style="font-size:13px">One per line: <b>Button | text</b>. Example: <i>🔗 Registration link | Register here: https://…</i></p>
     <textarea id="sQuick" rows="6">${h((c.quick || []).map((x) => `${x.t} | ${x.x}`).join("\n"))}</textarea>
     <button class="btn" id="sSave" style="margin-top:14px">Save settings</button></div>`;
@@ -458,7 +476,9 @@ function settings(body) {
     const quick = body.querySelector("#sQuick").value.split("\n").map((l) => l.split("|")).filter((p) => p.length >= 2 && p[0].trim()).map((p) => ({ t: p[0].trim().slice(0, 40), x: p.slice(1).join("|").trim() }));
     const cfg = { start_from: body.querySelector("#sFrom").value, start_by: body.querySelector("#sBy").value, end: body.querySelector("#sEnd").value,
       alert_min: Math.max(1, +body.querySelector("#sAl").value || 15), days: [...body.querySelectorAll("[data-day]:checked")].map((x) => +x.dataset.day),
-      welcome: body.querySelector("#sWel").value.trim(), away: body.querySelector("#sAway").value.trim(), quick };
+      welcome: body.querySelector("#sWel").value.trim(), away: body.querySelector("#sAway").value.trim(), quick,
+      countries: [...body.querySelectorAll("[data-cid]:checked")].map((x) => ({ id: +x.dataset.cid, label: body.querySelector(`[data-clabel="${x.dataset.cid}"]`).value.trim().slice(0, 40) || countryName(+x.dataset.cid) })),
+      country_q: body.querySelector("#sCq").value.trim(), other_label: body.querySelector("#sCo").value.trim() || "🌍 Other", after_country: body.querySelector("#sCa").value.trim() };
     if (!(cfg.start_from < cfg.start_by && cfg.start_by < cfg.end)) return toast("Times must be in order: start from < latest start < end", "error");
     const { error } = await db.rpc("lc_save_settings", { p_cfg: cfg });
     if (error) return toast(errText(error), "error");

@@ -116,7 +116,20 @@ async function nudges() {
 }
 
 // ---------- Telegram → Hive ----------
+async function onCountry(cq) {
+  const id = Number(String(cq.data || "").replace(/^c:/, "")) || 0;
+  const res = await rpc("lc_choose_country", { p_tg_user: cq.from.id, p_country: id });
+  await tg("answerCallbackQuery", { callback_query_id: cq.id }).catch(() => {});
+  if (!res) return;
+  const chosen = (cq.message?.reply_markup?.inline_keyboard || []).flat().find((b) => b.callback_data === cq.data)?.text;
+  if (cq.message) await tg("editMessageText", { chat_id: cq.message.chat.id, message_id: cq.message.message_id, text: `${cq.message.text || ""}\n\n✅ ${chosen || res.country || "Other"}` }).catch(() => {});
+  const sent = await say(cq.from.id, esc(res.after));
+  await rpc("lc_store_out", { p_lead: res.lead_id, p_author: null, p_kind: "text", p_body: res.after, p_media_path: null, p_media_name: null, p_media_mime: null, p_tg_msg: sent.message_id });
+  await nudges();
+}
+
 async function onUpdate(u) {
+  if (u.callback_query?.data?.startsWith("c:")) return onCountry(u.callback_query);
   const m = u.message;
   if (!m || m.chat?.type !== "private" || m.from?.is_bot) return;
   const text = m.text ?? m.caption ?? (m.sticker ? m.sticker.emoji || "🙂" : null);
@@ -152,6 +165,13 @@ async function onUpdate(u) {
     if (!auto) continue;
     const sent = await say(m.chat.id, esc(auto));
     await rpc("lc_store_out", { p_lead: res.lead_id, p_author: null, p_kind: "text", p_body: auto, p_media_path: null, p_media_name: null, p_media_mime: null, p_tg_msg: sent.message_id });
+  }
+  if (Array.isArray(res.ask_country) && res.ask_country.length) {   // country buttons, two per row
+    const btn = res.ask_country.map((c) => ({ text: String(c.label).slice(0, 40), callback_data: `c:${c.id}` }));
+    const rows = []; for (let i = 0; i < btn.length; i += 2) rows.push(btn.slice(i, i + 2));
+    const q = res.country_q || "Which country are you from? 👇";
+    const sent = await say(m.chat.id, esc(q), { reply_markup: { inline_keyboard: rows } });
+    await rpc("lc_store_out", { p_lead: res.lead_id, p_author: null, p_kind: "text", p_body: q, p_media_path: null, p_media_name: null, p_media_mime: null, p_tg_msg: sent.message_id });
   }
   await nudges();
 }
@@ -194,7 +214,7 @@ async function onSetup(jwt) {
   if (me?.level !== "control") return json({ error: "Only Lead chats control can connect the bot" }, 403);
   if (!TOKEN || !SECRET) return json({ error: "Add the TG_BOT_TOKEN and TG_WEBHOOK_SECRET secrets first" }, 400);
   const bot = await tg("getMe", {});
-  await tg("setWebhook", { url: `${SB}/functions/v1/lead-bot/webhook`, secret_token: SECRET, allowed_updates: ["message"], drop_pending_updates: false });
+  await tg("setWebhook", { url: `${SB}/functions/v1/lead-bot/webhook`, secret_token: SECRET, allowed_updates: ["message", "callback_query"], drop_pending_updates: false });
   await rpc("lc_save_settings", { p_cfg: { bot_username: bot.username } }, jwt);
   return json({ ok: true, bot: bot.username });
 }
