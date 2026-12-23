@@ -67,7 +67,8 @@ export async function render(main, params, alive) {
   else if (tab === "my") mySettings(body);
 
   // stop timers when the page changes
-  const stop = setInterval(() => { if (!alive()) { clearInterval(stop); window.removeEventListener("lc-alerts", onAlerts); S && (S.dead = true); } }, 1000);
+  const mine = S;   // this page's own state: a later page must not be switched off by this one
+  const stop = setInterval(() => { if (!alive()) { clearInterval(stop); window.removeEventListener("lc-alerts", onAlerts); mine.dead = true; } }, 1000);
 }
 
 // ---------- Choose a chat name (once) ----------
@@ -135,8 +136,9 @@ async function chatView(body) {
   body.querySelector("#lcSearch").oninput = (e) => { S.search = e.target.value.toLowerCase(); drawList(body); };
   drawList(body);
   if (S.sel) openLead(body, S.sel); else drawEmpty(body);
+  const mine = S;
   const tick = async () => {
-    if (S.dead || !body.isConnected) return;
+    if (mine.dead || S !== mine || !body.isConnected) return;
     if (!document.hidden) {
       const before = JSON.stringify(S.leads.map((l) => [l.id, l.last_msg_at, l.unread, l.step, l.assigned_to]));
       await loadLeads();
