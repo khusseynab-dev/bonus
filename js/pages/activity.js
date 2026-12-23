@@ -38,7 +38,7 @@ export async function render(main, params, alive) {
   }
   A.history = (await q(db.rpc("aa_months"))).map((d) => d.slice(0, 10)).filter((d) => d !== thisMonth && d !== lastMonth);
   const tabs = me.viewer ? [["dash", "Dashboard"], ["fill", "Agents"], ...(me.admin ? [["teams", "Settings"]] : [])] : me.admin ? [["teams", "Settings"]] : [];
-  const sub = me.admin && !me.viewer ? `Results are hidden for you: your <b>See agent activity</b> switch is off (Members → your account). You can still manage the Settings.` : me.viewer ? "Filled by Accounting · visible only to the admin, heads and people with “See agent activity”"
+  const sub = me.admin && !me.viewer ? `Results are hidden for you: your <b>See agent activity</b> switch is off (Members → your account). You can still manage the Settings.` : me.viewer ? "Filled by Accounting · visible only to people with “See agent activity”"
     : `You see only <b class="gold-t">${h(me.team)}</b> agents. Each month lists the agents who made their first deposit that month; they appear here by themselves.`;
   main.innerHTML = pageHead("Agent activity", sub) +
     (tabs.length ? `<div class="tabs" id="aaTabs" style="margin-bottom:14px">${tabs.map(([k, l]) => `<button data-t="${k}"${k === A.tab ? ' class="on"' : ""}>${l}</button>`).join("")}</div>` : "") +
