@@ -17,6 +17,7 @@ export async function render(main, params) {
     <div class="card" style="margin-bottom:16px"><div class="filters" style="margin:0">
       <div class="field"><label>From</label><input type="date" id="f1" value="${defFrom}"></div>
       <div class="field"><label>To</label><input type="date" id="f2" value="${today()}"></div>
+      <div class="field"><label>&nbsp;</label><div class="row" style="gap:6px"><button class="btn ghost sm" id="dToday">Today</button><button class="btn ghost sm" id="dMonth">This month</button></div></div>
       ${groups.length > 1 ? `<div class="field"><label>Group</label><select id="fg"><option value="">All</option>${groups.map((g) => `<option>${h(g)}</option>`).join("")}</select></div>` : ""}
       ${managers.length > 1 ? `<div class="field"><label>Manager</label><select id="fm"><option value="">All</option>${managers.map((g) => `<option>${h(g)}</option>`).join("")}</select></div>` : ""}
       <div class="field"><label>Region</label><select id="fr"><option value="">All</option>${L.regions.map((r) => `<option>${h(r.name)}</option>`).join("")}</select></div>
@@ -79,6 +80,10 @@ export async function render(main, params) {
     scopeAll = b.dataset.s === "all";
     main.querySelectorAll("#scope [data-s]").forEach((x) => x.classList.toggle("on", x === b)); draw();
   }));
+  const setD = (id, v) => { const i = main.querySelector(id); i.value = v; i.dispatchEvent(new Event("input")); };   // also updates the dd/mm/yyyy box
+  const setRange = (a) => { setD("#f1", a); setD("#f2", today()); draw(); };
+  main.querySelector("#dToday").onclick = () => setRange(today());
+  main.querySelector("#dMonth").onclick = () => setRange(today().slice(0, 8) + "01");
   main.querySelector("#reset").onclick = () => { main.querySelectorAll(".filters select").forEach((s) => (s.value = "")); main.querySelector("#f1").value = defFrom; main.querySelector("#f2").value = today(); draw(); };
   if (main.querySelector("#exp")) main.querySelector("#exp").onclick = () => {
     const f = filtered();

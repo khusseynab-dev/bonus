@@ -46,7 +46,7 @@ export async function render(main, params) {
   const leadsCard = `<div class="card" style="margin-bottom:16px"><div class="spread" style="flex-wrap:wrap;gap:10px"><h3 style="margin:0">Leads report</h3>
       <div class="row" style="gap:8px;flex-wrap:wrap"><label class="muted" style="font-size:12.5px">From</label><input type="date" id="lf" value="${lf}" max="${today()}" style="width:auto">
       <label class="muted" style="font-size:12.5px">To</label><input type="date" id="lt" value="${lt}" max="${today()}" style="width:auto">
-      <button class="btn plain sm" id="lgo">Show</button>${can("export") ? `<button class="btn plain sm" id="lexp">Export Excel</button>` : ""}</div></div>
+      <button class="btn plain sm" id="lgo">Show</button><button class="btn ghost sm" id="lToday">Today</button><button class="btn ghost sm" id="lMonth">This month</button>${can("export") ? `<button class="btn plain sm" id="lexp">Export Excel</button>` : ""}</div></div>
     <div class="table-wrap" style="margin-top:10px"><table class="leads-rep"><thead>
       <tr><th rowspan="2">Sales manager</th>${LEAD_ROWS.map(([, l]) => `<th colspan="2" class="n grp">${l}</th>`).join("")}<th colspan="3" class="n grp">All leads</th><th rowspan="2" class="n">Support cases</th><th rowspan="2" class="n">Prepay step</th><th rowspan="2" class="n">Reports</th></tr>
       <tr>${LEAD_ROWS.map(() => `<th class="n">Received</th><th class="n">Contacted</th>`).join("")}<th class="n">Received</th><th class="n">Contacted</th><th class="n">Contacted %</th></tr></thead>
@@ -55,7 +55,7 @@ export async function render(main, params) {
     <div class="muted" style="font-size:12px;margin-top:6px">${fmtDate(lf)} – ${fmtDate(lt)} · from the daily reports. Reports before the lead counts were added show 0.</div></div>`;
 
   main.innerHTML = pageHead(seesAll() ? "Team · all groups" : "My team", `${people.length} people · reports and onboardings`,
-    `<input type="date" id="td" value="${date}" max="${today()}" style="width:auto"><button class="btn plain sm" id="prev">◀</button><button class="btn plain sm" id="next">▶</button>`) +
+    `<input type="date" id="td" value="${date}" max="${today()}" style="width:auto"><button class="btn plain sm" id="prev">◀</button><button class="btn plain sm" id="next">▶</button><button class="btn ghost sm" id="tToday">Today</button>`) +
     leadsCard + groupIds.map(sec).join("") + sec(null) + (people.length ? "" : `<div class="card empty">No team members yet. An admin assigns people to groups on the Members page.</div>`);
 
   const go = (d, f = lf, t = lt) => (location.hash = `#/team?date=${d}&lf=${f}&lt=${t}`);
@@ -66,6 +66,9 @@ export async function render(main, params) {
     "Total received": leadTotal(s, "received"), "Total contacted": leadTotal(s, "contacted"), "Support cases": leadTotal(s, "support"), "Prepay step": leadTotal(s, "prepay"), Reports: n,
   })) });
   main.querySelector("#td").onchange = (e) => go(e.target.value);
+  main.querySelector("#tToday").onclick = () => go(today());
+  main.querySelector("#lToday").onclick = () => go(date, today(), today());
+  main.querySelector("#lMonth").onclick = () => go(date, monthStart(today()), today());
   main.querySelector("#prev").onclick = () => go(addDays(date, -1));
   main.querySelector("#next").onclick = () => date < today() && go(addDays(date, 1));
   main.querySelectorAll("[data-r]").forEach((b) => (b.onclick = () => {

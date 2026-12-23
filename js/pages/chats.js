@@ -133,6 +133,9 @@ async function chatView(body) {
   await loadLeads();
   body.innerHTML = `<div class="lc-inbox"><div class="lc-list"><div class="lc-lf"><input id="lcSearch" placeholder="Search name, player ID or words in messages…"><div class="row lc-chips" id="lcChips"></div></div><div id="lcItems"></div></div>
     <div class="lc-conv" id="lcConv"></div><div class="lc-side" id="lcSide"></div></div>`;
+  if ((S.tab === "all" && S.level === "control") || S.tab === "team")
+    body.querySelector(".lc-lf").insertAdjacentHTML("beforeend", `<button class="btn ghost sm" id="lcBulk" style="margin-top:8px;width:100%">⇄ Transfer chats from one person to another</button>`);
+  body.querySelector("#lcBulk")?.addEventListener("click", () => bulkTransfer(body));
   let st = null;
   body.querySelector("#lcSearch").oninput = (e) => {
     S.search = e.target.value.trim().toLowerCase(); drawList(body);
@@ -302,6 +305,68 @@ function drawSide(body) {
     l.flag = b.dataset.flag || null; drawSide(body); drawList(body);
   }));
 }
+// move many chats at once: all of one person's chats, the ones that came between two dates, or the ones ticked
+function bulkTransfer(body) {
+  const ppl = S.plist.filter((p) => p.chat_name && p.level).sort((a, b) => a.chat_name.localeCompare(b.chat_name));
+  const opt = (p) => `<option value="${p.member_id}">${h(p.chat_name)} (${h(p.full_name || "")})</option>`;
+  const { el, close } = modal("Transfer chats", `<p class="muted" style="margin-top:0">The chats move to the new person with their whole history. The agents notice nothing; the next reply comes from the new chat name.</p>
+    <div class="form-grid"><div class="field"><label>From</label><select id="bkFrom"><option value="">Choose…</option>${S.level === "control" ? `<option value="none">Not given out</option>` : ""}${ppl.map(opt).join("")}</select></div>
+      <div class="field"><label>To</label><select id="bkTo"><option value="">Choose…</option>${ppl.map(opt).join("")}</select></div></div>
+    <div class="row" style="gap:8px;margin-top:10px;align-items:flex-end;flex-wrap:wrap"><div class="field" style="margin:0"><label>Came from</label><input type="date" id="bkD1"></div>
+      <div class="field" style="margin:0"><label>To</label><input type="date" id="bkD2"></div>
+      <button class="btn ghost sm" id="bkAll">All dates</button><button class="btn ghost sm" id="bkToday">Today</button><button class="btn ghost sm" id="bkMonth">This month</button></div>
+    <div id="bkList" style="margin-top:12px;max-height:320px;overflow:auto"></div>
+    <div class="row" style="margin-top:14px;justify-content:flex-end;gap:10px"><span class="msg" id="bkMsg"></span><button class="btn" id="bkGo" disabled>Transfer</button></div>`);
+  el.style.maxWidth = "760px";
+  const $ = (x) => el.querySelector(x), msk = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Moscow" }).format(new Date(d));
+  let leads = [];
+  const ticked = () => [...el.querySelectorAll("[data-bk]:checked")].map((x) => x.dataset.bk);
+  const sync = () => {
+    const n = ticked().length, to = $("#bkTo").value;
+    $("#bkGo").disabled = !n || !to || to === $("#bkFrom").value;
+    $("#bkGo").textContent = n ? `Transfer ${n} chat${n > 1 ? "s" : ""}` : "Transfer";
+  };
+  const draw = () => {
+    const d1 = $("#bkD1").value, d2 = $("#bkD2").value;
+    const inRange = (l) => (!d1 || msk(l.created_at) >= d1) && (!d2 || msk(l.created_at) <= d2);
+    $("#bkList").innerHTML = !$("#bkFrom").value ? `<div class="muted">Choose who the chats are with now.</div>` : leads.length ? `<label class="row" style="gap:8px;margin:0 0 6px"><input type="checkbox" id="bkAllBox"> <b>Select all shown</b></label>
+      <table class="lc-bk"><thead><tr><th></th><th>Agent</th><th>Came</th><th>Last message</th><th>Step</th></tr></thead><tbody>${leads.filter(inRange).map((l) => `<tr>
+        <td><input type="checkbox" data-bk="${l.id}" checked></td><td>${h(leadName(l))}${l.country_id ? ` <span class="muted">${h(countryTag(l.country_id))}</span>` : ""}</td>
+        <td>${h(fmtDay(l.created_at))}</td><td>${h(l.last_msg_at ? fmtDay(l.last_msg_at) : "–")}</td><td>${STEP_LABEL[l.step]}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">No chats came in these dates.</td></tr>`}</tbody></table>` : `<div class="muted">No chats.</div>`;
+    const all = $("#bkAllBox"); if (all) { all.checked = true; all.onchange = () => { el.querySelectorAll("[data-bk]").forEach((x) => (x.checked = all.checked)); sync(); }; }
+    el.querySelectorAll("[data-bk]").forEach((x) => (x.onchange = sync));
+    sync();
+  };
+  $("#bkFrom").onchange = async () => {
+    const f = $("#bkFrom").value; leads = [];
+    if (f) {
+      let qy = db.from("lc_leads").select("id,first_name,last_name,tg_username,country_id,created_at,last_msg_at,step").order("created_at", { ascending: false }).limit(5000);
+      qy = f === "none" ? qy.is("assigned_to", null) : qy.eq("assigned_to", f);
+      leads = (await qy).data || [];
+    }
+    draw();
+  };
+  const today = msk(new Date());
+  const range = (a, b) => { for (const [i, v] of [["#bkD1", a], ["#bkD2", b]]) { $(i).value = v; $(i).dispatchEvent(new Event("input")); } draw(); };
+  $("#bkAll").onclick = () => range("", ""); $("#bkToday").onclick = () => range(today, today); $("#bkMonth").onclick = () => range(today.slice(0, 8) + "01", today);
+  $("#bkD1").onchange = draw; $("#bkD2").onchange = draw; $("#bkTo").onchange = sync;
+  $("#bkGo").onclick = () => withBusy($("#bkGo"), async () => {
+    const ids = ticked(), to = $("#bkTo").value, name = $("#bkTo").selectedOptions[0].text;
+    if (!confirm(`Transfer ${ids.length} chat${ids.length > 1 ? "s" : ""} to ${name}?`)) return;
+    let ok = 0; const bad = [];
+    for (const id of ids) {
+      $("#bkMsg").textContent = `Moving ${ok + bad.length + 1} of ${ids.length}…`;
+      const { error } = await db.rpc("lc_give", { p_lead: id, p_to: to });
+      if (error) bad.push(errText(error)); else ok++;
+    }
+    close();
+    toast(bad.length ? `${ok} moved · ${bad.length} not moved: ${bad[0]}` : `${ok} chat${ok > 1 ? "s" : ""} moved to ${name}`, bad.length ? "error" : undefined);
+    await loadLeads(); drawList(body); if (S.sel) openLead(body, S.sel);
+  });
+  draw();
+}
+const fmtDay = (d) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Moscow" });
+
 function giveTargets(l) {   // control: anyone in Lead chats; group lead: the list is already only their group (the database checks it again)
   return S.plist.filter((p) => p.chat_name && p.level && p.member_id !== l.assigned_to).sort((a, b) => a.chat_name.localeCompare(b.chat_name));
 }
