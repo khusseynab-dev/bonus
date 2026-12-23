@@ -115,6 +115,25 @@ async function nudges() {
   return sent;
 }
 
+// ---------- Agent's profile photo (small copy, checked at most once a week) ----------
+async function refreshPhoto(leadId, tgUser) {
+  try {
+    const [l] = await rest(`lc_leads?id=eq.${leadId}&select=photo_checked_at`);
+    if (l?.photo_checked_at && Date.now() - Date.parse(l.photo_checked_at) < 7 * 86400000) return;
+    const ph = await tg("getUserProfilePhotos", { user_id: tgUser, limit: 1 });
+    let path = null;
+    const sizes = ph?.photos?.[0];
+    if (sizes?.length) {
+      const small = sizes.find((x) => x.width >= 150) || sizes[0];
+      const f = await tg("getFile", { file_id: small.file_id });
+      const r = await fetch(`${TG}/file/bot${TOKEN}/${f.file_path}`);
+      path = `${leadId}/avatar.jpg`;
+      await upload(path, new Uint8Array(await r.arrayBuffer()), "image/jpeg");
+    }
+    await rest(`lc_leads?id=eq.${leadId}`, { method: "PATCH", body: JSON.stringify({ photo_path: path, photo_checked_at: new Date().toISOString() }), headers: { Prefer: "return=minimal" } });
+  } catch (e) { console.error("photo", e.message); }   // hidden by privacy settings, or v23 not run yet: initials are shown
+}
+
 // ---------- Telegram → Hive ----------
 async function onCountry(cq) {
   const id = Number(String(cq.data || "").replace(/^c:/, "")) || 0;
@@ -148,6 +167,7 @@ async function onUpdate(u) {
     return;
   }
   if (res.staff) { await say(m.chat.id, "This chat is for your Hive notifications. Please answer leads in Hive."); return; }
+  const photo = res.lead_id ? refreshPhoto(res.lead_id, m.from.id) : null;
 
   if (med && res.message_id) {
     try {
@@ -174,6 +194,7 @@ async function onUpdate(u) {
     await rpc("lc_store_out", { p_lead: res.lead_id, p_author: null, p_kind: "text", p_body: q, p_media_path: null, p_media_name: null, p_media_mime: null, p_tg_msg: sent.message_id });
   }
   await nudges();
+  await photo;
 }
 
 // ---------- Hive → Telegram ----------

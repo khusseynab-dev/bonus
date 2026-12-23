@@ -17,6 +17,14 @@ let S = null;   // page state
 const FLAGS = { egypt: "🇪🇬", morocco: "🇲🇦", algeria: "🇩🇿", tunisia: "🇹🇳", libya: "🇱🇾", mauritania: "🇲🇷", sudan: "🇸🇩", "saudi arabia": "🇸🇦", ksa: "🇸🇦",
   uae: "🇦🇪", "united arab emirates": "🇦🇪", jordan: "🇯🇴", lebanon: "🇱🇧", iraq: "🇮🇶", syria: "🇸🇾", kuwait: "🇰🇼", qatar: "🇶🇦", bahrain: "🇧🇭", oman: "🇴🇲",
   yemen: "🇾🇪", palestine: "🇵🇸", somalia: "🇸🇴", djibouti: "🇩🇯", comoros: "🇰🇲", turkey: "🇹🇷", iran: "🇮🇷", pakistan: "🇵🇰", india: "🇮🇳", bangladesh: "🇧🇩" };
+// agent's Telegram photo (when they allow it), otherwise initials
+const av = (l) => `<div class="av"${l.photo_path ? ` data-avatar="${h(l.photo_path)}"` : ""}>${h(initials(leadName(l)))}</div>`;
+async function fillAvatars(root) {
+  root?.querySelectorAll("[data-avatar]").forEach(async (d) => {
+    const url = await mediaUrl(d.dataset.avatar); if (!url || !d.isConnected) return;
+    d.innerHTML = `<img src="${url}" alt="">`; d.removeAttribute("data-avatar");
+  });
+}
 const flag = (name) => FLAGS[String(name || "").trim().toLowerCase()] || "";
 const countryName = (id) => (id ? state.lists.countryById?.[id]?.name || "" : "");
 const countryTag = (id) => (id ? `${flag(countryName(id))} ${countryName(id)}`.trim() : "");
@@ -154,12 +162,13 @@ function drawList(body) {
     const w = l.waiting_since ? (Date.now() - new Date(l.waiting_since)) / 1000 : null;
     const prev = (l.last_dir === "out" ? "You: " : "") + (l.last_preview || "");
     return `<div class="lc-item${l.id === S.sel ? " on" : ""}${l.unread ? " unread" : ""}" data-id="${l.id}">
-      <div class="av">${h(initials(leadName(l)))}</div>
+      ${av(l)}
       <div class="t"><b>${h(leadName(l))}</b>${l.flag === "flag" ? " 🏳" : l.flag === "good" ? " ⭐" : ""}<div class="m">${h(prev)}</div>
         <div class="m s">${l.country_id ? h(countryTag(l.country_id)) + " · " : ""}${S.tab !== "inbox" ? h(personLabel(l.assigned_to, false)) + " · " : ""}<span class="gold-t">${STEP_LABEL[l.step]}</span></div></div>
       <div class="r">${w != null ? `<span class="${rtc(w)}">⏱ ${ago(l.waiting_since)}</span>` : l.last_dir === "out" ? "✓ replied" : ago(l.last_msg_at)}${l.unread && l.assigned_to === me() ? `<div><span class="lc-n">${l.unread}</span></div>` : ""}</div></div>`;
   }).join("") : `<div class="empty">${S.leads.length ? "Nothing matches." : S.tab === "inbox" ? "No leads yet. New leads will appear here with a sound." : "No chats yet."}</div>`);
   body.querySelectorAll(".lc-item").forEach((d) => (d.onclick = () => openLead(body, d.dataset.id)));
+  fillAvatars(body.querySelector("#lcItems"));
 }
 function drawEmpty(body) {
   body.querySelector("#lcConv").innerHTML = `<div class="empty" style="margin:auto">Open a chat on the left</div>`;
@@ -186,9 +195,10 @@ async function openLead(body, id) {
 function drawHead(body) {
   const l = lead(); if (!l) return;
   const w = l.waiting_since ? (Date.now() - new Date(l.waiting_since)) / 1000 : null;
-  body.querySelector(".lc-ch").innerHTML = `<div class="av">${h(initials(leadName(l)))}</div><div style="flex:1;min-width:0"><b>${h(leadName(l))}</b>
+  body.querySelector(".lc-ch").innerHTML = `${av(l)}<div style="flex:1;min-width:0"><b>${h(leadName(l))}</b>
     <div class="muted" style="font-size:12px">${l.tg_username ? "@" + h(l.tg_username) + " · " : ""}${l.source ? (l.personal ? "personal link" : "link " + h(l.source)) + " · " : ""}with ${h(personLabel(l.assigned_to))}</div></div>
     ${w != null ? `<span class="pill ${w > 900 ? "no" : "warn"}">⏱ waiting ${ago(l.waiting_since)}</span>` : ""}${S.level === "see_all" ? `<span class="pill mute">👁 Read-only</span>` : ""}`;
+  fillAvatars(body.querySelector(".lc-ch"));
 }
 async function refreshMsgs(body, first = false) {
   const last = S.msgs.length ? S.msgs[S.msgs.length - 1].id : 0;
@@ -227,7 +237,7 @@ function drawMsgs(body) {
 function drawSide(body) {
   const l = lead(), side = body.querySelector("#lcSide"); if (!l) return;
   const st = canStep(l);
-  side.innerHTML = `<h3 style="margin:0">${h(leadName(l))}</h3><div class="muted" style="font-size:12.5px">${l.tg_username ? "@" + h(l.tg_username) + " · " : ""}Telegram</div>
+  side.innerHTML = `${l.photo_path ? `<div class="lc-bigav" data-avatar="${h(l.photo_path)}"></div>` : ""}<h3 style="margin:0">${h(leadName(l))}</h3><div class="muted" style="font-size:12.5px">${l.tg_username ? "@" + h(l.tg_username) + " · " : ""}Telegram</div>
     <h4>Step</h4><div class="lc-steps">${STEPS.map(([k, v], i) => { const cur = STEPS.findIndex((s) => s[0] === l.step); return `<button ${st ? "" : "disabled"} data-step="${k}" class="${k === l.step ? "cur" : k !== "lost" && i < cur && l.step !== "lost" ? "done" : ""}${k === "lost" ? " lost" : ""}">${k === l.step ? "● " : k !== "lost" && i < cur && l.step !== "lost" ? "✓ " : k === "lost" ? "✕ " : ""}${v}</button>`; }).join("")}</div>
     <h4>Details</h4><div class="lc-kv"><span>With</span><span>${h(personLabel(l.assigned_to))}</span><span>Came</span><span>${dayLbl(l.created_at)} ${hm(l.created_at)}</span>
       <span>Country</span><span>${h(countryTag(l.country_id) || "–")}</span><span>Source</span><span>${l.personal ? "Personal link" : h(l.source || "Bot")}</span><span>First reply</span><span class="${rtc(l.first_reply_secs)}">${dur(l.first_reply_secs)}</span><span>Language</span><span>${h(l.lang || "–")}</span></div>
@@ -236,6 +246,8 @@ function drawSide(body) {
     ${canManage(l) ? `<h4>Actions</h4><div class="lc-act"><select id="lcGiveTo"><option value="">Give to another…</option>${giveTargets(l).map((p) => `<option value="${p.member_id}">${h(p.chat_name)} (${h(p.full_name || "")})</option>`).join("")}</select>
       ${state.lc.chat_name ? `<button class="btn sm" id="lcTake">✋ Take over chat</button>` : ""}
       <div class="row"><button class="btn ghost sm" data-flag="${l.flag === "flag" ? "" : "flag"}">${l.flag === "flag" ? "Remove flag" : "🏳 Flag"}</button><button class="btn ghost sm" data-flag="${l.flag === "good" ? "" : "good"}">${l.flag === "good" ? "Remove ⭐" : "⭐ Good example"}</button></div></div>` : ""}`;
+  fillAvatars(side);
+  side.querySelector(".lc-bigav")?.addEventListener("click", async () => { const u = await mediaUrl(l.photo_path); if (u) modal(leadName(l), `<img src="${u}" style="max-width:100%;border-radius:12px">`); });
   side.querySelectorAll("[data-step]").forEach((b) => (b.onclick = async () => {
     const { error } = await db.rpc("lc_set_step", { p_lead: l.id, p_step: b.dataset.step });
     if (error) return toast(errText(error), "error");

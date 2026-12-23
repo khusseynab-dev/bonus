@@ -416,3 +416,7 @@ html[data-theme=light] .lc-item .av,html[data-theme=light] .lc-ch .av{background
 .lc-ctry-row{display:flex;align-items:center;gap:8px;margin:0;text-transform:none;letter-spacing:0}
 .lc-ctry-row input[type=checkbox]{width:16px;height:16px;flex:none}
 .lc-ctry-row input:not([type]){flex:1;padding:6px 8px}
+.lc-item .av,.lc-ch .av{overflow:hidden}
+.lc-item .av img,.lc-ch .av img{width:100%;height:100%;object-fit:cover;display:block}
+.lc-bigav{width:96px;height:96px;border-radius:50%;overflow:hidden;background:#262626;margin-bottom:10px;cursor:zoom-in}
+.lc-bigav img{width:100%;height:100%;object-fit:cover;display:block}
