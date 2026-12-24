@@ -12,7 +12,7 @@ export async function render(main, params) {
     q(db.from("daily_reports").select("*").eq("report_date", date)),
     fetchAll(() => db.from("daily_reports").select("id,member_id,report_date," + LEAD_FIELDS.join(",")).gte("report_date", lf).lte("report_date", lt).order("id")),
   ]);
-  const myGroups = L.groups.filter((g) => g.lead_member_id === me.id).map((g) => g.id);
+  const myGroups = L.groups.filter((g) => g.lead_member_id === me.id || (g.co_lead_ids || []).includes(me.id)).map((g) => g.id);
   const allPeople = P.members.filter((x) => x.status === "active" && ["employee", "group_lead"].includes(x.role) && (seesAll() || myGroups.includes(x.group_id) || x.id === me.id));
   const people = team === "" ? allPeople : allPeople.filter((x) => String(x.group_id || 0) === team);
   const repBy = Object.fromEntries(reports.map((r) => [r.member_id, r]));

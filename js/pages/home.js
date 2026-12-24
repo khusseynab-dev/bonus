@@ -62,7 +62,7 @@ export async function render(main) {
 
   // ---------- group lead: my team ----------
   if (isGroupLead() || (seesAll())) {
-    const myGroups = L.groups.filter((g) => g.lead_member_id === m.id).map((g) => g.id);
+    const myGroups = L.groups.filter((g) => g.lead_member_id === m.id || (g.co_lead_ids || []).includes(m.id)).map((g) => g.id);
     const teamMembers = P.members.filter((x) => x.status === "active" && ["employee", "group_lead"].includes(x.role) && (seesAll() ? true : myGroups.includes(x.group_id) || x.id === m.id));
     const missing = teamMembers.filter((x) => !reported.has(x.id + "|" + t));
     const rows = teamMembers.map((x) => {
@@ -76,10 +76,10 @@ export async function render(main) {
       const cards = L.groups.filter((g) => g.active).map((g) => {
         const r = rows.filter((y) => y.x.group_id === g.id);
         const cnt = view.filter((y) => y.o.fd_date >= ms && y.v.mem?.group_id === g.id).length;
-        const lead = g.lead_member_id ? P.memById[g.lead_member_id] : null;
+        const leads = [g.lead_member_id, ...(g.co_lead_ids || [])].map((id) => P.memById[id]).filter(Boolean);
         return `<div class="card kpi"><div class="lbl">${h(g.name)}</div><div class="val">${cnt}</div>
           <div class="sub">onboardings this month · ${r.length} people</div>
-          <div class="sub">Lead: ${lead ? h(memberName(lead, P)) : "–"} · Reports today: <b class="${r.every((y) => y.done) ? "gold-t" : ""}">${r.filter((y) => y.done).length}/${r.length}</b></div></div>`;
+          <div class="sub">Lead: ${leads.length ? leads.map((x) => h(memberName(x, P))).join(", ") : "–"} · Reports today: <b class="${r.every((y) => y.done) ? "gold-t" : ""}">${r.filter((y) => y.done).length}/${r.length}</b></div></div>`;
       }).join("");
       const totalMonth = view.filter((y) => y.o.fd_date >= ms).length;
       const goal = (await loadTargets())[ms.slice(0, 7)] || 0;   // Settings → Monthly target
